@@ -1,0 +1,31 @@
+{
+  "messages": [
+    {
+      "id": "msg_101",
+      "sender": "sarah.lead@company.com",
+      "subject": "Sprint Demo & Release Candidate Review",
+      "snippet": "Team, please ensure all milestone PRs are reviewed before our 2 PM sync.",
+      "body": "Hi everyone,\n\nPlease make sure your milestone pull requests are submitted and verified before our 2:00 PM sync today. We want to test the release candidate.\n\nBest,\nSarah",
+      "unread": true,
+      "timestamp": "2026-10-30T21:49:47.769699"
+    },
+    {
+      "id": "msg_102",
+      "sender": "alerts@github.com",
+      "subject": "[GitHub] Security advisory: Dependabot updates applied",
+      "snippet": "Dependabot has resolved 1 dependency warning in SPIDY.",
+      "body": "Your repository has no high severity vulnerabilities. Dependabot automatically updated package versions.",
+      "unread": true,
+      "timestamp": "2026-10-30T21:49:47.769708"
+    },
+    {
+      "id": "msg_103",
+      "sender": "david.architect@partners.io",
+      "subject": "Architecture diagram for AI Agent workflow",
+      "snippet": "Attached is the reviewed sequence diagram for multimodal visual verification.",
+      "body": "Pavan,\n\nThe agentic planning flow looks great. Let's touch base tomorrow morning regarding the deployment.\n\nCheers,\nDavid",
+      "unread": true,
+      "timestamp": "2026-10-30T21:49:47.769710"
+    }
+  ]
+}

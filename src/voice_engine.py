@@ -24,7 +24,7 @@ import re
 import sys
 import threading
 import time
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
@@ -75,10 +75,10 @@ VOICE_PROFILES = {
         "honorific": "",
     },
     "spidy": {
-        "voice": "en-US-BrianNeural",
-        "rate": "+14%",
+        "voice": "en-GB-RyanNeural",
+        "rate": "+16%",
         "pitch": "+0Hz",
-        "honorific": "",
+        "honorific": "Sir",
     },
 }
 
@@ -96,7 +96,7 @@ if os.path.exists(_env_path):
     except Exception:
         pass
 
-DEFAULT_PERSONALITY = os.environ.get("SPIDY_PERSONALITY", "jarvis").lower()
+DEFAULT_PERSONALITY = os.environ.get("SPIDY_PERSONALITY", "spidy").lower()
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "audio_cache")
 
 
@@ -104,7 +104,7 @@ class VoiceEngine:
     """Manages high-fidelity neural speech generation, caching, and playback."""
 
     def __init__(self, personality: str = DEFAULT_PERSONALITY, voice_override: Optional[str] = None):
-        self.personality = personality if personality in VOICE_PROFILES else "jarvis"
+        self.personality = personality if personality in VOICE_PROFILES else "spidy"
         profile = VOICE_PROFILES[self.personality]
         self.voice = voice_override or os.environ.get("SPIDY_VOICE") or profile["voice"]
         self.rate = os.environ.get("SPIDY_VOICE_RATE", profile["rate"])
@@ -134,6 +134,7 @@ class VoiceEngine:
         """
         Format raw tool responses or text into clean, pleasant spoken dialogue:
         - Removes markdown formatting (*, _, #, `, >, etc.)
+        - Normalizes unicode punctuation (em-dash, en-dash, smart quotes, ellipses)
         - Translates Windows file paths into friendly names (e.g. 'test.py in src folder')
         - Truncates raw stacktraces or massive JSON outputs
         """
@@ -141,6 +142,10 @@ class VoiceEngine:
             return ""
 
         cleaned = text.strip()
+
+        # Normalize unicode punctuation that can cause speech synthesis glitches
+        cleaned = cleaned.replace("—", ", ").replace("–", "-").replace("…", "...")
+        cleaned = cleaned.replace("“", '"').replace("”", '"').replace("‘", "'").replace("’", "'")
 
         # Simplify Windows paths like C:\path\to\filename.ext -> filename.ext
         def _replace_path(match):
@@ -180,20 +185,33 @@ class VoiceEngine:
         return os.path.join(self._cache_dir, f"{hash_str}.mp3")
 
     async def _synthesize_edge_tts(self, text: str, output_path: str) -> bool:
-        """Synthesize text using Edge-TTS async communicator."""
+        """Synthesize text using Edge-TTS async communicator with automatic retry."""
         if not EDGE_TTS_AVAILABLE:
             return False
-        try:
-            communicate = edge_tts.Communicate(
-                text=text,
-                voice=self.voice,
-                rate=self.rate,
-                pitch=self.pitch,
-            )
-            await communicate.save(output_path)
-            return os.path.exists(output_path) and os.path.getsize(output_path) > 0
-        except Exception:
-            return False
+
+        for attempt in range(3):
+            try:
+                communicate = edge_tts.Communicate(
+                    text=text,
+                    voice=self.voice,
+                    rate=self.rate,
+                    pitch=self.pitch,
+                )
+                await communicate.save(output_path)
+                if os.path.exists(output_path) and os.path.getsize(output_path) > 100:
+                    return True
+            except Exception as e:
+                if attempt < 2:
+                    await asyncio.sleep(0.3 * (attempt + 1))
+                    continue
+                print(f"[Neural Voice Warning]: Edge-TTS attempt failed: {e}")
+                if os.path.exists(output_path):
+                    try:
+                        os.remove(output_path)
+                    except Exception:
+                        pass
+                return False
+        return False
 
     def _speak_neural(self, text: str, async_play: bool = False) -> bool:
         """Synthesize and play audio via Edge-TTS and miniaudio/sounddevice."""
@@ -202,16 +220,31 @@ class VoiceEngine:
 
         cache_file = self._get_cache_path(text)
 
+        # Check if cache file is valid (> 100 bytes), otherwise clean it up
+        if os.path.exists(cache_file) and os.path.getsize(cache_file) < 100:
+            try:
+                os.remove(cache_file)
+            except Exception:
+                pass
+
         # Synthesize if not in disk cache
         if not os.path.exists(cache_file):
             try:
-                # Run async synthesis
                 loop = asyncio.new_event_loop()
-                success = loop.run_until_complete(self._synthesize_edge_tts(text, cache_file))
-                loop.close()
+                asyncio.set_event_loop(loop)
+                try:
+                    success = loop.run_until_complete(
+                        asyncio.wait_for(self._synthesize_edge_tts(text, cache_file), timeout=15.0)
+                    )
+                finally:
+                    try:
+                        loop.close()
+                    except Exception:
+                        pass
                 if not success:
                     return False
-            except Exception:
+            except Exception as e:
+                print(f"[Neural Voice Warning]: Synthesis error: {e}")
                 return False
 
         try:
@@ -223,12 +256,30 @@ class VoiceEngine:
             sample_rate = decoded.sample_rate
 
             self._is_speaking = True
+            self._stop_event.clear()
             with self._playback_lock:
                 sd.play(audio_array, sample_rate)
                 if not async_play:
-                    sd.wait()
+                    duration = len(audio_array) / float(sample_rate)
+                    start_t = time.time()
+                    while time.time() - start_t < duration:
+                        if self._stop_event.is_set():
+                            sd.stop()
+                            break
+                        time.sleep(0.04)
+                    else:
+                        try:
+                            sd.wait()
+                        except Exception:
+                            pass
             return True
-        except Exception:
+        except Exception as e:
+            print(f"[Audio Playback Error]: {e}")
+            if os.path.exists(cache_file):
+                try:
+                    os.remove(cache_file)
+                except Exception:
+                    pass
             return False
         finally:
             self._is_speaking = False
@@ -238,8 +289,14 @@ class VoiceEngine:
         if not PYTTSX3_AVAILABLE:
             return
         try:
+            print("\n[Voice Notice]: Using local SAPI5 speech fallback.")
             engine = pyttsx3.init()
-            engine.setProperty("rate", 165)
+            voices = engine.getProperty("voices")
+            # Prefer UK/British voices if present on Windows
+            uk_voice = next((v.id for v in voices if "uk" in v.id.lower() or "george" in v.name.lower() or "hazel" in v.name.lower()), None)
+            if uk_voice:
+                engine.setProperty("voice", uk_voice)
+            engine.setProperty("rate", 160)
             engine.setProperty("volume", 0.95)
             engine.say(text)
             engine.runAndWait()
@@ -247,13 +304,26 @@ class VoiceEngine:
         except Exception:
             pass
 
-    def speak(self, text: str, async_play: bool = False, print_output: bool = True) -> None:
+
+    def speak(
+        self,
+        text: str,
+        async_play: bool = False,
+        print_output: bool = True,
+        on_finish: Optional[Callable[[], None]] = None,
+    ) -> None:
         """
         Speak text using neural voice with automatic offline fallback.
         If async_play=True, runs in a background daemon thread.
+        on_finish: Optional callback triggered when speech terminates naturally or is interrupted.
         """
         clean_text = self.sanitize_for_speech(text)
         if not clean_text:
+            if on_finish:
+                try:
+                    on_finish()
+                except Exception:
+                    pass
             return
 
         if print_output:
@@ -261,11 +331,18 @@ class VoiceEngine:
             print(f"\n[{speaker_name}]: {clean_text}")
 
         def _do_speak():
-            # Try high-fidelity neural speech
-            success = self._speak_neural(clean_text, async_play=False)
-            if not success:
-                # Fallback to local pyttsx3
-                self._speak_pyttsx3(clean_text)
+            try:
+                # Try high-fidelity neural speech
+                success = self._speak_neural(clean_text, async_play=False)
+                if not success:
+                    # Fallback to local pyttsx3
+                    self._speak_pyttsx3(clean_text)
+            finally:
+                if on_finish:
+                    try:
+                        on_finish()
+                    except Exception as e:
+                        print(f"[Voice Finish Callback Error]: {e}")
 
         if async_play:
             threading.Thread(target=_do_speak, daemon=True).start()
@@ -274,12 +351,17 @@ class VoiceEngine:
 
     def stop_speaking(self) -> None:
         """Interrupt and stop any ongoing speech immediately."""
+        self._stop_event.set()
         try:
             if SOUNDDEVICE_AVAILABLE:
                 sd.stop()
-            self._is_speaking = False
         except Exception:
             pass
+        self._is_speaking = False
+
+    def interrupt(self) -> None:
+        """Alias for stop_speaking for barge-in workflows."""
+        self.stop_speaking()
 
     @property
     def is_speaking(self) -> bool:
@@ -291,9 +373,9 @@ class VoiceEngine:
 _GLOBAL_ENGINE = VoiceEngine()
 
 
-def speak(text: str, async_play: bool = False) -> None:
+def speak(text: str, async_play: bool = False, on_finish: Optional[Callable[[], None]] = None) -> None:
     """Convenience module-level speak function."""
-    _GLOBAL_ENGINE.speak(text, async_play=async_play)
+    _GLOBAL_ENGINE.speak(text, async_play=async_play, on_finish=on_finish)
 
 
 def get_voice_engine() -> VoiceEngine:

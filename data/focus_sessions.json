@@ -1,0 +1,170 @@
+[
+  {
+    "id": "focus_1793252654",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:14:14.260871",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252654",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:14:14.403906",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252678",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:14:38.537377",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252678",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:14:38.692579",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252696",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:14:56.881867",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252697",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:14:57.025619",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252786",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:16:26.690353",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793252786",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:16:26.851469",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793253773",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:32:53.260311",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793253773",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:32:53.408659",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793254251",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:40:51.990094",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793254252",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:40:52.152856",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793254769",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T11:49:29.495634",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793254769",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T11:49:29.620406",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793256220",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-29T12:13:40.251985",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793256220",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-29T12:13:40.475180",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793377187",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-30T21:49:47.827148",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793377187",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-30T21:49:47.970661",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793377598",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-10-30T21:56:38.559426",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793377598",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-10-30T21:56:38.722655",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793615989",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-11-02T16:09:49.516071",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793615989",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-11-02T16:09:49.747006",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793682568",
+    "goal": "Refactoring Neural Audio",
+    "duration_minutes": 35,
+    "started_at": "2026-11-03T10:39:28.377675",
+    "status": "active"
+  },
+  {
+    "id": "focus_1793682568",
+    "goal": "API Architecture",
+    "duration_minutes": 40,
+    "started_at": "2026-11-03T10:39:28.780773",
+    "status": "active"
+  }
+]

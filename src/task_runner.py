@@ -152,12 +152,17 @@ class TaskRunner:
         self,
         progress_callback: Callable[[str], None] | None = None,
         retry_delay_s: float = 0.5,
+        agentic_replanner: Any | None = None,
+        on_plan_update: Callable[[Plan], None] | None = None,
     ):
         self._progress_callback = progress_callback or (lambda msg: None)
         self._default_retry_delay = retry_delay_s
         self._pause_event  = threading.Event()
         self._cancel_event = threading.Event()
         self._pause_event.set()   # not paused initially
+        self._agentic_replanner = agentic_replanner
+        self._on_plan_update = on_plan_update
+        self._current_plan: Plan | None = None
 
     # ------------------------------------------------------------------
     # Control API
@@ -192,12 +197,14 @@ class TaskRunner:
         Safe to call from any thread.
         """
         self.reset()
+        self._current_plan = plan
         report = RunReport(
             plan_id=plan.plan_id,
             goal=plan.goal,
             status=RunStatus.RUNNING,
             context=dict(plan.context),
         )
+        report.context["_registry"] = registry
         t0 = time.monotonic()
 
         self._progress(f"\u25b6 Starting task: {plan.goal}")
@@ -218,9 +225,21 @@ class TaskRunner:
                 step = plan.steps[step_index]
                 self._progress(f"  [{step_index + 1}/{len(plan.steps)}] {step.description} \u2026")
 
-                next_index = self._execute_step(step, registry, report)
+                res = self._execute_step(step, registry, report)
 
-                step_index = next_index if next_index is not None else (step_index + 1)
+                if isinstance(res, tuple) and res[0] == "INJECT_STEPS":
+                    corrective_steps = res[1]
+                    for offset, cstep in enumerate(corrective_steps):
+                        plan.steps.insert(step_index + 1 + offset, cstep)
+                    if self._on_plan_update:
+                        try:
+                            self._on_plan_update(plan)
+                        except Exception:
+                            pass
+                    step_index += 1
+                else:
+                    next_index = res
+                    step_index = next_index if next_index is not None else (step_index + 1)
 
             else:
                 # Loop completed normally
@@ -320,18 +339,33 @@ class TaskRunner:
 
     def _exec_verify(self, step: TaskStep, report: RunReport, t0: float) -> None:
         condition = step.condition or "True"
-        try:
-            result = bool(eval(condition, {"__builtins__": {}}, report.context))  # noqa: S307
-        except Exception as e:
-            result = False
+        result = False
+        message = ""
+
+        # Vision verification: condition starting with "vision:"
+        if condition.startswith("vision:"):
+            target_cue = condition[len("vision:"):].strip()
+            try:
+                from agentic_planner import get_agentic_planner
+                planner = self._agentic_replanner or get_agentic_planner()
+                result, message = planner.verify_with_vision(target_cue, report.context.get("_registry"))
+            except Exception as e:
+                result = False
+                message = f"Vision verification error: {e}"
+        else:
+            try:
+                result = bool(eval(condition, {"__builtins__": {}}, report.context))  # noqa: S307
+            except Exception as e:
+                result = False
+                message = str(e)
 
         if result:
             step.status = StepStatus.DONE
-            step.output = f"Verified: {condition}"
-            self._progress(f"    ✓ Verified: {condition}")
+            step.output = message or f"Verified: {condition}"
+            self._progress(f"    ✓ {step.output}")
         else:
             step.status = StepStatus.FAILED
-            step.output = f"Verification failed: {condition}"
+            step.output = message or f"Verification failed: {condition}"
             self._progress(f"    ✗ Verification failed: {condition}")
             report.steps.append(_make_step_report(step, time.monotonic() - t0))
             raise TaskVerificationError(f"Verification failed: {condition!r}")
@@ -434,6 +468,26 @@ class TaskRunner:
                         last_error = f"Fallback also failed: {fb_result.message}"
                 except Exception as exc:
                     last_error = f"Fallback exception: {exc}"
+
+        # --- Dynamic Self-Correction / Re-planning hook ---
+        if self._agentic_replanner and self._current_plan:
+            self._progress("    🧠 Asking J.A.R.V.I.S. for dynamic self-correction & recovery...")
+            try:
+                corrective_steps = self._agentic_replanner.replan_on_failure(
+                    failed_step=step,
+                    error_msg=last_error,
+                    plan=self._current_plan,
+                    registry=registry,
+                    context=report.context,
+                )
+                if corrective_steps:
+                    self._progress(f"    ↳ Self-Correction: Injected {len(corrective_steps)} recovery step(s) into active plan")
+                    step.status = StepStatus.DONE
+                    step.output = f"[re-planned] Handled via recovery: {corrective_steps[0].description}"
+                    report.steps.append(_make_step_report(step, time.monotonic() - t0))
+                    return ("INJECT_STEPS", corrective_steps)
+            except Exception as replan_exc:
+                self._progress(f"    ⚠ Re-planning notice: {replan_exc}")
 
         # --- Step failed; mark but continue plan (error recovery by proceeding) ---
         step.status = StepStatus.FAILED

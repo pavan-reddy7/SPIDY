@@ -88,10 +88,13 @@ class TestLLMBrain(unittest.TestCase):
         mock_response = mock.MagicMock()
         mock_response.function_calls = [mock_call]
 
-        mock_client = mock.MagicMock()
-        mock_client.models.generate_content.return_value = mock_response
+        mock_chat = mock.MagicMock()
+        mock_chat.send_message.side_effect = [
+            mock_response,
+            mock.MagicMock(text="System info reported, Sir.")
+        ]
+        self.brain._chat_session = mock_chat
 
-        self.brain._client = mock_client
         with mock.patch.object(self.brain, "is_available", return_value=True):
             res = self.brain.process("check my computer system info please", auto_confirm=True)
             self.assertTrue(res.used_llm)
@@ -103,6 +106,7 @@ class TestLLMBrain(unittest.TestCase):
         # Mock a blocked tool
         mock_tool = mock.MagicMock()
         mock_tool.name = "dangerous_tool"
+        mock_tool.description = "A dangerous test tool"
         mock_tool.permission_level = PERMISSION_BLOCKED
         self.registry.register(mock_tool)
 
@@ -113,10 +117,10 @@ class TestLLMBrain(unittest.TestCase):
         mock_response = mock.MagicMock()
         mock_response.function_calls = [mock_call]
 
-        mock_client = mock.MagicMock()
-        mock_client.models.generate_content.return_value = mock_response
+        mock_chat = mock.MagicMock()
+        mock_chat.send_message.return_value = mock_response
+        self.brain._chat_session = mock_chat
 
-        self.brain._client = mock_client
         with mock.patch.object(self.brain, "is_available", return_value=True):
             res = self.brain.process("run dangerous action", auto_confirm=True)
             self.assertFalse(res.success)

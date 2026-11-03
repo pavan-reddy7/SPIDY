@@ -77,27 +77,26 @@ class RunTaskTool(Tool):
             )
 
         try:
-            # Parse the goal into a plan
-            plan = parse_goal(goal)
-
-            print(f"\n▶ Task Goal: {goal}")
-            print(f"  Plan {plan.plan_id}: {len(plan.steps)} steps planned")
-            print()
-
             # Get the registry from the module-level context if available
             registry = params.get("_registry")
             if registry is None:
                 # Try to build one on the fly
                 import pathlib
-                import importlib.util
                 from tool_base import ToolRegistry
                 registry = ToolRegistry()
                 tools_dir = pathlib.Path(__file__).resolve().parents[1] / "tools"
                 registry.discover(tools_dir)
 
-            # Run inline (blocks until done)
+            # Parse the goal into a plan (supports agentic generation and preserves test patches)
+            plan = parse_goal(goal, use_agentic=True, registry=registry)
+
+            from agentic_planner import get_agentic_planner
+            planner = get_agentic_planner()
+            print(f"\n{planner.format_plan_for_user(plan)}\n")
+
+            # Run inline (blocks until done) with dynamic self-correction & vision verification
             manager = get_task_manager()
-            report = manager.run_inline(plan, registry)
+            report = manager.run_inline(plan, registry, agentic_replanner=planner)
 
             return ToolResult(
                 success=(report.steps_done > 0),

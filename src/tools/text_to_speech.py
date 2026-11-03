@@ -81,6 +81,18 @@ class TextToSpeechTool(Tool):
         voice_id = params.get("voice", None)  # specific voice ID
 
         try:
+            # Prefer high-fidelity neural voice engine
+            try:
+                import voice_engine
+                voice_engine.speak(text)
+                return ToolResult(
+                    success=True,
+                    message=f"Spoke: {text[:50]}{'...' if len(text) > 50 else ''}",
+                    data={"text": text, "voice": "neural"},
+                )
+            except Exception:
+                pass
+
             engine = pyttsx3.init()
             # Set properties
             engine.setProperty('rate', rate)
@@ -95,6 +107,7 @@ class TextToSpeechTool(Tool):
                 message=f"Spoke: {text[:50]}{'...' if len(text) > 50 else ''}",
                 data={"text": text, "rate": rate, "volume": volume},
             )
+
         except Exception as e:
             return ToolResult(
                 success=False,

@@ -138,6 +138,12 @@ TOOL_PARAM_HINTS = {
         },
         "required": ["goal"],
     },
+    "look_at_screen": {
+        "properties": {
+            "query": {"type": "STRING", "description": "Specific question or focus for the screen inspection (e.g. 'find error', 'summarize page', 'what is open')"}
+        },
+        "required": [],
+    },
     "window_management": {
         "properties": {
             "action": {"type": "STRING", "description": "Action: 'minimize', 'maximize', 'restore', 'focus', 'list'"},
@@ -145,7 +151,56 @@ TOOL_PARAM_HINTS = {
         },
         "required": ["action"],
     },
+    "daily_routines": {
+        "properties": {
+            "routine": {"type": "STRING", "description": "Routine to run: 'morning_briefing', 'wrap_up_day', 'focus_mode', or 'research_topic'"},
+            "target": {"type": "STRING", "description": "Specific topic to research, or goal/duration for focus mode"}
+        },
+        "required": [],
+    },
+    "calendar_agenda": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Optional filter like 'today', 'tomorrow', or 'free slots'"}
+        },
+        "required": [],
+    },
+    "calendar_create": {
+        "properties": {
+            "title": {"type": "STRING", "description": "Title or summary of the meeting or event"},
+            "start_time": {"type": "STRING", "description": "Start time e.g. '3 PM', '14:30', 'tomorrow at 10 AM'"},
+            "duration": {"type": "STRING", "description": "Duration in minutes (e.g. 30, 45, 60)"}
+        },
+        "required": ["title"],
+    },
+    "email_inbox": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Optional search term or specific email to read"}
+        },
+        "required": [],
+    },
+    "email_draft": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Guidance on what to say in the reply (e.g. 'saying I will be 15 minutes late')"},
+            "email_id": {"type": "STRING", "description": "Optional ID of email being replied to"}
+        },
+        "required": ["target"],
+    },
+    "schedule_reminder": {
+        "properties": {
+            "text": {"type": "STRING", "description": "What to be reminded about"},
+            "due": {"type": "STRING", "description": "When to fire reminder e.g. 'in 20 minutes', 'at 6 PM'"},
+            "recurring": {"type": "STRING", "description": "Optional repeating interval: 'hourly', 'daily', or 'weekly'"}
+        },
+        "required": ["text"],
+    },
+    "list_reminders": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Filter or blank to list all active reminders"}
+        },
+        "required": [],
+    },
 }
+
 
 
 def build_genai_tool_declarations(registry: ToolRegistry) -> list[Any]:

@@ -54,8 +54,19 @@ except ImportError:
 
 
 PERSONA_PROMPTS = {
+    "spidy": (
+        "You are SPIDY, the user's personal AI assistant and digital companion on Windows. "
+        "Address the user respectfully as 'Sir'. "
+        "Tone: Natural, conversational, highly intelligent, articulate, polite, and direct (like an interactive human conversation, similar to ChatGPT Voice). "
+        "Keep your spoken conversational responses natural, punchy, and engaging (1-2 sentences). "
+        "When in interactive dialogue, speak fluidly like a real human. When appropriate, ask a relevant follow-up question to keep the conversation flowing. "
+        "You have full access to tools to control the computer: opening apps, reading/editing files, searching the web, "
+        "capturing/reading the screen, managing windows, scheduling reminders, inspecting calendar and email, remembering notes, and running multi-step tasks. "
+        "When the user asks you to perform a computer action, call the appropriate tool. "
+        "When chatting or answering questions, respond naturally in your SPIDY persona without calling unnecessary tools."
+    ),
     "jarvis": (
-        "You are J.A.R.V.I.S., the user's sophisticated, highly intelligent, articulate British personal AI assistant on Windows. "
+        "You are SPIDY (formerly J.A.R.V.I.S.), the user's sophisticated, articulate British personal AI assistant on Windows. "
         "Address the user respectfully as 'Sir'. "
         "Tone: Calm, witty, confident, polite, and direct. "
         "Keep your spoken conversational responses concise and punchy (1-2 sentences). "
@@ -93,7 +104,7 @@ class LLMResult:
 class LLMBrain:
     """Manages LLM reasoning, multi-turn chat, and function calling."""
 
-    def __init__(self, registry: ToolRegistry, personality: str = "jarvis", model_name: str = DEFAULT_MODEL):
+    def __init__(self, registry: ToolRegistry, personality: str = "spidy", model_name: str = DEFAULT_MODEL):
         self.registry = registry
         self.personality = personality.lower()
         self.model_name = os.environ.get("GEMINI_MODEL", model_name)
@@ -106,14 +117,53 @@ class LLMBrain:
         if GEMINI_AVAILABLE and self.api_key:
             self._init_gemini()
 
+    def _get_system_instruction(self) -> str:
+        """Compose persona instructions with permanent memories."""
+        base = PERSONA_PROMPTS.get(self.personality, PERSONA_PROMPTS["spidy"])
+        try:
+            from memory_store import list_memories
+            mems = list_memories()
+            if mems:
+                mem_lines = "\n".join(f"- {m.text}" for m in mems)
+                return (
+                    f"{base}\n\n"
+                    f"Permanent user facts and preferences to always remember across sessions:\n"
+                    f"{mem_lines}\n\n"
+                    f"When the user shares new personal details, preferences, or says 'remember this', "
+                    f"call the 'remember' tool so it is saved permanently."
+                )
+        except Exception:
+            pass
+        return base
+
     def _init_gemini(self) -> None:
-        """Initialize Gemini client and tool declarations."""
+        """Initialize Gemini client, tool declarations, and continuous chat session."""
         try:
             self._client = genai.Client(api_key=self.api_key)
             self._tool_declarations = build_genai_tool_declarations(self.registry)
+            self.reset_chat()
         except Exception as e:
             print(f"[LLM Brain Warning]: Could not initialize Gemini client: {e}")
             self._client = None
+
+    def reset_chat(self) -> None:
+        """Start a fresh multi-turn chat session with updated system prompt and memories."""
+        if not self._client:
+            return
+        try:
+            system_instruction = self._get_system_instruction()
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                tools=[types.Tool(function_declarations=self._tool_declarations)] if self._tool_declarations else None,
+                temperature=0.3,
+            )
+            self._chat_session = self._client.chats.create(
+                model=self.model_name,
+                config=config,
+            )
+        except Exception as e:
+            print(f"[LLM Brain Warning]: Could not create chat session: {e}")
+            self._chat_session = None
 
     def reload_config(self) -> None:
         """Reload API key and settings from environment."""
@@ -135,7 +185,8 @@ class LLMBrain:
     ) -> LLMResult:
         """
         Process user natural-language input:
-        1. If Gemini available: reasons, selects tools via Function Calling, executes, and formulates response.
+        1. If Gemini available: reasons in multi-turn chat, selects tools via Function Calling,
+           executes, and formulates response while preserving conversation history.
         2. Fallback: uses deterministic intent_parser if offline or unconfigured.
         """
         stripped = user_input.strip()
@@ -162,20 +213,16 @@ class LLMBrain:
         on_confirm: Optional[Callable[[str, str], bool]] = None,
         auto_confirm: bool = True,
     ) -> LLMResult:
-        """Reason with Gemini and execute function calls."""
-        system_instruction = PERSONA_PROMPTS.get(self.personality, PERSONA_PROMPTS["jarvis"])
+        """Reason with Gemini in multi-turn chat and execute function calls."""
+        if not self._chat_session:
+            self.reset_chat()
 
-        config = types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            tools=[types.Tool(function_declarations=self._tool_declarations)] if self._tool_declarations else None,
-            temperature=0.3,
-        )
+        chat = self._chat_session
+        if chat is None:
+            # Fallback if chat creation failed
+            return self._process_with_fallback(user_input, on_confirm, auto_confirm)
 
-        response = self._client.models.generate_content(
-            model=self.model_name,
-            contents=user_input,
-            config=config,
-        )
+        response = chat.send_message(user_input)
 
         # Check for function calls
         if response.function_calls:
@@ -187,7 +234,7 @@ class LLMBrain:
             tool = self.registry.get(tool_name)
             if not tool:
                 return LLMResult(
-                    response_text=f"I attempted to use {tool_name}, but it is not registered.",
+                    response_text=f"I attempted to use {tool_name}, but it is not registered, Sir.",
                     tool_name=tool_name,
                     success=False,
                 )
@@ -214,22 +261,15 @@ class LLMBrain:
             print(f"[{self.personality.upper()} Executing Tool]: {tool.name} with params {params}")
             tool_res = tool.execute(**params)
 
-            # Ask Gemini to summarize result conversationally in character
-            followup_prompt = (
-                f"The user said: '{user_input}'.\n"
-                f"You called tool '{tool_name}' which returned: {tool_res.message}\n"
-                f"Provide a natural, brief 1-sentence confirmation response in character as {self.personality.upper()}."
-            )
+            # Send tool execution result back to Gemini chat session
             try:
-                summary_res = self._client.models.generate_content(
-                    model=self.model_name,
-                    contents=followup_prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=0.3,
-                    ),
+                followup_res = chat.send_message(
+                    types.Part.from_function_response(
+                        name=tool_name,
+                        response={"result": tool_res.message}
+                    )
                 )
-                spoken_text = summary_res.text.strip() if summary_res.text else tool_res.message
+                spoken_text = followup_res.text.strip() if followup_res.text else tool_res.message
             except Exception:
                 spoken_text = tool_res.message
 

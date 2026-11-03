@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPIDY // Holographic Command Center</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Ambient Holographic Grid Background -->
+  <div class="hologram-grid"></div>
+  <div class="vignette-overlay"></div>
+
+  <div class="command-center">
+    <!-- Top HUD Navigation Bar -->
+    <header class="hud-topbar">
+      <div class="hud-top-left">
+        <span class="hud-brand">S P I D Y</span>
+        <span class="hud-online-badge">ONLINE</span>
+        <div class="hud-system-status">
+          <span class="status-dot"></span>
+          <span>SYSTEM &bull; ONLINE</span>
+        </div>
+        <div class="hud-metric">LATENCY: <span id="latency-val">24 MS</span></div>
+        <div class="hud-metric threat">STATUS: <span id="status-val">OPTIMAL</span></div>
+      </div>
+
+      <div class="hud-top-center">
+        <div class="hud-clock" id="live-clock">12:00:00 PM</div>
+        <div class="hud-date" id="live-date">OCTOBER 29, 2026</div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="hud-weather-chip" id="hud-weather-chip" title="Live Environment Telemetry">
+          <span class="weather-temp" id="topbar-temp">28.7°C</span>
+          <span class="weather-city" id="topbar-city">COMMAND CENTER</span>
+          <span class="weather-icon" id="topbar-icon">☁</span>
+        </div>
+        <button class="hud-icon-btn" id="btn-topbar-settings" title="System Settings & Voice Studio">⚙</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Command Layout -->
+    <div class="hud-main-grid">
+      <!-- Left Column: Waveform & Activity Terminal -->
+      <section class="hud-col-left">
+        <div class="telemetry-compact-card">
+          <div class="metric-row">
+            <span class="metric-label">CORE INTEGRITY</span>
+            <span class="metric-val text-cyan">99.8%</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">SECURE LINK</span>
+            <span class="metric-val text-green">ACTIVE</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-label">AI CORTEX</span>
+            <span class="metric-val text-cyan">GEMINI 3.5</span>
+          </div>
+        </div>
+
+        <div class="hud-waveform-label">
+          <div class="waveform-title">WAVEFORM</div>
+          <div class="waveform-code">0001010101</div>
+          <div class="waveform-sub">00.0.1 - PERSONAL AI</div>
+        </div>
+
+        <!-- Activity Log Window (from screenshot) -->
+        <div class="hud-panel activity-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon">⚡</span>
+              <span>ACTIVITY</span>
+            </div>
+            <div class="panel-actions">
+              <button class="panel-btn" id="clear-activity-btn" title="Clear View">↺</button>
+              <button class="panel-btn" title="Collapse">—</button>
+            </div>
+          </div>
+          <div class="panel-body terminal-body" id="activity-log-feed">
+            <!-- Dynamically populated activity rows -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Column: Arc Reactor Core & Action Controls -->
+      <section class="hud-col-center">
+        <div class="reactor-container">
+          <div class="reactor-header-chip">
+            <span class="chip-glow-dot"></span>
+            <span id="reactor-status-chip">CPU OPTIMAL</span>
+          </div>
+
+          <!-- The Large Concentric Arc Reactor Orb -->
+          <div class="reactor-visual">
+            <canvas id="arc-reactor-canvas" width="380" height="380"></canvas>
+            <div class="reactor-center-labels">
+              <h1 class="reactor-title">S P I D Y</h1>
+              <div class="reactor-subtitle" id="reactor-subtitle">Standing by for voice directive...</div>
+            </div>
+          </div>
+
+          <!-- Glass Action Controls Below Reactor -->
+          <div class="reactor-controls">
+            <button class="reactor-btn" id="btn-mic" title="Activate Voice Listening (Push-to-Talk)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
+            <button class="reactor-btn convo-btn" id="btn-convo" title="ChatGPT-Style Continuous Conversation Mode (Always Listening & Interruptible)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span class="convo-pill">CONVO</span>
+            </button>
+            <button class="reactor-btn" id="btn-audio-toggle" title="Toggle Neural Voice Audio (Mute/Unmute)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+              </svg>
+            </button>
+            <button class="reactor-btn" id="btn-vision-screen" title="Inspect Active Screen with AI Vision">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="neural-link-status">
+            <span class="wifi-icon">✦</span>
+            <span>SECURE NEURAL LINK ESTABLISHED</span>
+          </div>
+
+          <!-- Acoustic Scan Floating Indicator (from screenshot) -->
+          <div class="acoustic-scan-badge">
+            <span class="scan-label">ACOUSTIC SCAN</span>
+            <span class="scan-status">SCANNING</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: System Telemetry & Conversation Box -->
+      <section class="hud-col-right">
+        <!-- System Hardware Panel -->
+        <div class="hud-panel system-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon">⚙</span>
+              <span>SYSTEM</span>
+            </div>
+            <div class="panel-actions">
+              <span class="panel-tag">LIVE</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="cpu-progress-row">
+              <div class="metric-split">
+                <span>CPU LOAD</span>
+                <span class="text-cyan" id="cpu-load-text">14%</span>
+              </div>
+              <div class="hud-progress-bar">
+                <div class="progress-fill" id="cpu-progress-fill" style="width: 14%;"></div>
+              </div>
+            </div>
+
+            <!-- 4-Box Metric Grid -->
+            <div class="telemetry-grid">
+              <div class="grid-box">
+                <div class="box-label">CPU</div>
+                <div class="box-val text-cyan" id="grid-cpu">14%</div>
+              </div>
+              <div class="grid-box">
+                <div class="box-label">RAM</div>
+                <div class="box-val text-cyan" id="grid-ram">--%</div>
+              </div>
+              <div class="grid-box">
+                <div class="box-label">DISK</div>
+                <div class="box-val text-cyan" id="grid-disk">--%</div>
+              </div>
+              <div class="grid-box">
+                <div class="box-label">TOOLS</div>
+                <div class="box-val text-green" id="grid-tools">40</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Weather / Environment Panel -->
+        <div class="hud-panel weather-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon">☁</span>
+              <span>ENVIRONMENT</span>
+            </div>
+            <div class="panel-actions">
+              <button class="panel-btn" id="btn-refresh-weather" title="Refresh Weather">↺</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="weather-main-row">
+              <div class="weather-temp-large" id="env-temp">28.7°C</div>
+              <div class="weather-sub" id="env-condition">OPTIMAL / NOMINAL</div>
+            </div>
+            <div class="weather-stats-grid">
+              <div class="w-stat">
+                <span class="w-label">HUMID</span>
+                <span class="w-val" id="env-humid">65%</span>
+              </div>
+              <div class="w-stat">
+                <span class="w-label">WIND</span>
+                <span class="w-val" id="env-wind">1.8 m/s</span>
+              </div>
+              <div class="w-stat">
+                <span class="w-label">FEELS</span>
+                <span class="w-val" id="env-feels">29.1°C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Conversation Panel -->
+        <div class="hud-panel conversation-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon">💬</span>
+              <span>CONVERSATION</span>
+            </div>
+          </div>
+          <div class="panel-body conversation-body" id="chat-stream-feed">
+            <div class="chat-placeholder">Standing by for dialogue...</div>
+          </div>
+          <div class="conversation-footer">
+            <form id="hud-chat-form" class="hud-input-group">
+              <input 
+                type="text" 
+                id="hud-user-input" 
+                class="hud-input" 
+                placeholder="Ask anything or command..." 
+                autocomplete="off"
+              />
+              <button type="submit" class="hud-send-btn" title="Transmit Directive">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Armor / Security Status Panel (from screenshot) -->
+        <div class="hud-panel armor-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon">🛡</span>
+              <span>ARMOR</span>
+            </div>
+            <div class="panel-actions">
+              <span class="panel-tag" id="armor-status-tag">SECURED</span>
+            </div>
+          </div>
+          <div class="panel-body armor-body">
+            <div class="armor-silhouette-box" id="btn-lock-armor" title="Click to Lock Workstation / Verify Defense Matrix">
+              <div class="armor-arch-glow"></div>
+              <div class="armor-core-indicator"></div>
+              <div class="armor-label">DEFENSE MATRIX // ONLINE</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Modular Navigation Dock -->
+    <footer class="hud-dock-bar">
+      <div class="dock-container">
+        <button class="dock-tab active" data-action="system">
+          <span class="dock-icon">💻</span>
+          <span class="dock-label">SYSTEM</span>
+        </button>
+        <button class="dock-tab" data-action="weather">
+          <span class="dock-icon">☁</span>
+          <span class="dock-label">WEATHER</span>
+        </button>
+        <button class="dock-tab" data-action="vision">
+          <span class="dock-icon">👁️</span>
+          <span class="dock-label">CAMERA</span>
+        </button>
+        <button class="dock-tab" data-action="uptime">
+          <span class="dock-icon">⏱️</span>
+          <span class="dock-label">UPTIME</span>
+        </button>
+        <button class="dock-tab" data-action="news">
+          <span class="dock-icon">📡</span>
+          <span class="dock-label">NEWS</span>
+        </button>
+        <button class="dock-tab" data-action="notes" id="dock-btn-memory" title="Inspect & Teach SPIDY Memories">
+          <span class="dock-icon">📝</span>
+          <span class="dock-label">NOTES</span>
+        </button>
+        <button class="dock-tab" data-action="focus">
+          <span class="dock-icon">🎯</span>
+          <span class="dock-label">FOCUS</span>
+        </button>
+        <button class="dock-tab" data-action="telegram">
+          <span class="dock-icon">✉️</span>
+          <span class="dock-label">TELEGRAM</span>
+        </button>
+        <button class="dock-tab" data-action="armor">
+          <span class="dock-icon">🛡</span>
+          <span class="dock-label">ARMOR</span>
+        </button>
+        <button class="dock-tab" data-action="logs" id="dock-btn-logs" title="System Audit Log">
+          <span class="dock-icon">📜</span>
+          <span class="dock-label">LOG</span>
+        </button>
+        <button class="dock-tab" data-action="chat">
+          <span class="dock-icon">💬</span>
+          <span class="dock-label">CHAT</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Holographic Confirmation Modal (Phase V2.7 Part b) -->
+  <div class="modal-backdrop hidden" id="confirmation-modal">
+    <div class="hologram-modal-box">
+      <div class="modal-glow-border"></div>
+      <div class="modal-header">
+        <span class="modal-alert-icon">⚠</span>
+        <span class="modal-title">SECURITY CONFIRMATION REQUIRED</span>
+      </div>
+      <div class="modal-body">
+        <div class="modal-tool-badge" id="modal-tool-name">OPEN APPLICATION</div>
+        <div class="modal-risk-badge" id="modal-risk-level">CONFIRM RISK</div>
+        <p class="modal-message" id="modal-prompt-text">
+          SPIDY is requesting permission to execute this system action. Do you authorize this directive?
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn btn-approve" id="modal-btn-approve">
+          <span>✓</span> APPROVE DIRECTIVE
+        </button>
+        <button class="modal-btn btn-deny" id="modal-btn-deny">
+          <span>✕</span> ABORT / DENY
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Memory Cortex Inspector Modal -->
+  <div class="modal-backdrop hidden" id="modal-memory">
+    <div class="hologram-modal-box wide-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">🧠</span>
+          <span class="modal-title">SPIDY MEMORY CORTEX</span>
+          <span class="modal-badge-count" id="mem-count-badge">0 FACTS</span>
+        </div>
+        <button class="modal-close-btn" data-close="modal-memory" title="Close Panel">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-subtitle">Permanent facts, user preferences, and habits SPIDY recalls across conversations.</p>
+
+        <!-- Add Memory Form -->
+        <form class="inspector-form" id="form-add-memory">
+          <input type="text" id="input-mem-text" class="hud-input" placeholder="Teach SPIDY a new fact or preference..." required />
+          <select id="select-mem-cat" class="hud-select">
+            <option value="preference">Preference</option>
+            <option value="work">Work</option>
+            <option value="fact">Fact</option>
+            <option value="general">General</option>
+          </select>
+          <button type="submit" class="modal-btn btn-action">+ RECORD</button>
+        </form>
+
+        <!-- Search Bar -->
+        <div class="inspector-search-row">
+          <input type="text" id="input-search-memory" class="hud-input search-input" placeholder="Filter remembered facts by keyword..." />
+        </div>
+
+        <!-- Cards Feed -->
+        <div class="inspector-cards-feed" id="memory-cards-feed">
+          <div class="feed-placeholder">Loading memories...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Scheduler & Reminders Modal -->
+  <div class="modal-backdrop hidden" id="modal-schedule">
+    <div class="hologram-modal-box wide-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">⏱️</span>
+          <span class="modal-title">SPIDY SCHEDULER & REMINDERS</span>
+          <span class="modal-badge-count" id="sched-count-badge">0 ACTIVE</span>
+        </div>
+        <button class="modal-close-btn" data-close="modal-schedule" title="Close Panel">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-subtitle">Persistent alerts, one-shot timers, and proactive background schedules.</p>
+
+        <!-- Add Schedule Form -->
+        <form class="inspector-form" id="form-add-schedule">
+          <input type="text" id="input-sched-text" class="hud-input" placeholder="Reminder text (e.g. 'Push git changes', 'Call Dad')..." required />
+          <input type="text" id="input-sched-due" class="hud-input input-short" placeholder="Due (e.g. 'in 30 min', '6:00 PM')" required />
+          <select id="select-sched-recur" class="hud-select">
+            <option value="">One-Shot</option>
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+          <button type="submit" class="modal-btn btn-action">+ REMIND</button>
+        </form>
+
+        <!-- Cards Feed -->
+        <div class="inspector-cards-feed" id="schedule-cards-feed">
+          <div class="feed-placeholder">Loading scheduled items...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Audit Log & Compliance Modal -->
+  <div class="modal-backdrop hidden" id="modal-audit">
+    <div class="hologram-modal-box wide-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">📜</span>
+          <span class="modal-title">SYSTEM AUDIT & COMPLIANCE LOG</span>
+          <span class="modal-badge-count" id="audit-count-badge">0 EVENTS</span>
+        </div>
+        <button class="modal-close-btn" data-close="modal-audit" title="Close Panel">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-subtitle">Chronological record of every command executed, tools invoked, and permission levels.</p>
+
+        <!-- Search Bar -->
+        <div class="inspector-search-row">
+          <input type="text" id="input-search-audit" class="hud-input search-input" placeholder="Filter by command, tool, or permission (SAFE, CONFIRM, HIGH_RISK)..." />
+          <button class="modal-btn btn-outline" id="btn-refresh-audit">↺ REFRESH</button>
+        </div>
+
+        <!-- Cards Feed -->
+        <div class="inspector-cards-feed audit-feed" id="audit-cards-feed">
+          <div class="feed-placeholder">Loading audit events...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Settings & Voice Studio Modal -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="hologram-modal-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">⚙️</span>
+          <span class="modal-title">SPIDY CONFIGURATION & STUDIO</span>
+        </div>
+        <button class="modal-close-btn" data-close="modal-settings" title="Close Panel">&times;</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="settings-section">
+          <div class="settings-label">VOICE PERSONALITY PROFILE</div>
+          <div class="personality-cards-row">
+            <div class="p-card active" data-personality="spidy" id="card-p-spidy">
+              <div class="p-name">SPIDY</div>
+              <div class="p-accent">British RyanNeural</div>
+              <div class="p-desc">Articulate, witty, polite 'Sir', fluid conversational dialogue</div>
+            </div>
+            <div class="p-card" data-personality="friday" id="card-p-friday">
+              <div class="p-name">FRIDAY</div>
+              <div class="p-accent">Irish EmilyNeural</div>
+              <div class="p-desc">Fast, tactical, efficient, crisp 'Boss' address</div>
+            </div>
+            <div class="p-card" data-personality="edith" id="card-p-edith">
+              <div class="p-name">EDITH</div>
+              <div class="p-accent">US AriaNeural</div>
+              <div class="p-desc">Direct, tactical, analytical security operations</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-label">SPEECH RATE: <span class="text-cyan" id="settings-rate-val">+16%</span></div>
+          <input type="range" min="0" max="35" value="16" class="hud-slider" id="slider-voice-rate" />
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-label">GLOBAL HOTKEY</div>
+          <div class="hotkey-display">
+            <span class="key-badge">Ctrl</span> + <span class="key-badge">Shift</span> + <span class="key-badge">Space</span>
+            <span class="hotkey-desc">(Push-to-Talk activation anywhere on Windows)</span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <label class="settings-checkbox-row">
+            <input type="checkbox" id="check-auto-start" />
+            <span>Launch SPIDY automatically on Windows startup (System Tray)</span>
+          </label>
+        </div>
+
+        <button class="modal-btn btn-approve" id="btn-save-settings">✓ SAVE & APPLY CONFIGURATION</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

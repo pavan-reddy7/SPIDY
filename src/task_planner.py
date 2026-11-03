@@ -315,12 +315,21 @@ def _extract_target(goal: str) -> str:
     return cleaned.strip()
 
 
-def parse_goal(goal: str) -> Plan:
+def parse_goal(goal: str, use_agentic: bool = False, registry=None) -> Plan:
     """
     Parse a natural language goal into an executable Plan.
 
-    Returns a Plan with a concrete list of TaskSteps.
+    If use_agentic=True and registry is provided, invokes DynamicAgenticPlanner
+    to generate an adaptive plan with vision verification and self-correction.
+    Otherwise returns a deterministic template plan.
     """
+    if use_agentic and registry:
+        try:
+            from agentic_planner import get_agentic_planner
+            return get_agentic_planner().generate_dynamic_plan(goal, registry)
+        except Exception:
+            pass
+
     target = _extract_target(goal)
 
     # Match plan template

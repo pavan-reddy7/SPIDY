@@ -64,7 +64,7 @@ class TaskManager:
     # Public API
     # ------------------------------------------------------------------
 
-    def submit(self, plan: Plan, registry) -> str:
+    def submit(self, plan: Plan, registry, agentic_replanner=None) -> str:
         """
         Submit a plan for background execution.
 
@@ -77,7 +77,7 @@ class TaskManager:
         def callback(msg: str) -> None:
             prog_queue.put(msg)
 
-        runner = TaskRunner(progress_callback=callback)
+        runner = TaskRunner(progress_callback=callback, agentic_replanner=agentic_replanner)
 
         def _run():
             try:
@@ -110,14 +110,14 @@ class TaskManager:
         thread.start()
         return task_id
 
-    def run_inline(self, plan: Plan, registry) -> RunReport:
+    def run_inline(self, plan: Plan, registry, agentic_replanner=None) -> RunReport:
         """
         Run a plan synchronously in the current thread.
 
         Used when the caller wants to block until completion (e.g. tests, REPL direct mode).
         """
         messages: list[str] = []
-        runner = TaskRunner(progress_callback=lambda m: messages.append(m))
+        runner = TaskRunner(progress_callback=lambda m: messages.append(m), agentic_replanner=agentic_replanner)
         report = runner.run(plan, registry)
         return report
 

@@ -2,6 +2,267 @@
 
 All notable changes to the SPIDY project will be documented in this file.
 
+## [UI Command Center Polish & Full Reference Mockup Alignment] - 2026-11-03
+
+### Added
+- **UI Sci-Fi Holographic Command Center**:
+  - Full alignment with user reference HUD architecture:
+    - Left column: `WAVEFORM` code (`0001010101`, `00.0.1 - PERSONAL AI`) and chronological `ACTIVITY` terminal.
+    - Center column: Concentric Arc Reactor with dynamic `30%` and `21%` telemetry markers, rotating tick marks, inner orbital rings, `ACOUSTIC SCAN: SCANNING` floating badge, circular mic/convo/audio glass controls, and `✦ SECURE NEURAL LINK ESTABLISHED`.
+    - Right column: `SYSTEM` (live CPU/RAM/Disk/Tools telemetry), `WEATHER / ENVIRONMENT` (28.7°C, wind, humidity), `CONVERSATION` box with ChatGPT-style dialogue stream, and `ARMOR` defense matrix status card with biometric lock trigger.
+    - Bottom modular dock: `SYSTEM`, `WEATHER`, `CAMERA`, `UPTIME`, `NEWS`, `NOTES`, `FOCUS`, `TELEGRAM`, `ARMOR`, `LOG`, `CHAT`.
+- **Fast Real-Time Web Intelligence** (`src/web_intel.py`, `src/tools/quick_web_answer.py`):
+  - DuckDuckGo Instant Answer API & Wikipedia REST integration returning answers in <1.5s with zero API keys.
+- **Windows System & Hardware Control** (`src/tools/windows_power_control.py`):
+  - Native workstation lock (`ctypes.windll.user32.LockWorkStation`), battery telemetry, Wi-Fi network inspector, display brightness.
+- **Pytest Configuration** (`pytest.ini`):
+  - Standardized automated test runner on `tests/` directory with 100% pass rate (444 passed, 1 skipped, 0 failed).
+
+## [Milestone 6 & 7 - Developer Coding Assistant & Media Control] - 2026-11-03
+
+### Added
+- **Coding & Developer Engine** (`src/coding_engine.py`):
+  - Git porcelain status inspector, modified/untracked file extraction, and conventional commit message generator (`_suggest_commit_message`).
+  - Safe project test suite execution and structured output parser for pytest and generic runners (`total`, `passed`, `failed`, `skipped`, `duration`, `failures`).
+  - Code error and traceback diagnoser (`diagnose_error`): extracts affected file, line number, root cause, and remediation advice for NameError, KeyError, ModuleNotFoundError, TypeError, and AssertionErrors.
+- **Developer Tools** (`src/tools/`):
+  - `git_manager`: inspects git branch, diff stat, and suggests conventional commits.
+  - `run_project_tests`: runs unit tests, reports pass/fail rates, and pinpoints exact failure lines.
+  - `explain_code_error`: analyzes errors or stack traces to provide step-by-step fix recommendations.
+- **PC Hardware & Media Control Tool** (`src/tools/media_control.py`):
+  - Native Win32 virtual keyboard dispatch (`ctypes.windll.user32`) for master volume (`volume_up`, `volume_down`, `mute`) and media playback (`play`, `pause`, `next_track`, `prev_track`).
+- **Test Suite**:
+  - `tests/test_v3_coding.py`: 13 automated tests covering git status, commit heuristics, pytest runner execution, traceback diagnosis, and tool plugins. 100% passing.
+
+## [Phase V2.7 Part C - Interactive Holographic Panels & Live Telemetry] - 2026-11-03
+
+### Added
+- **Interactive Holographic Modal Suite** (`src/ui_app/static/index.html`, `style.css`, `app.js`):
+  - **Memory Cortex Inspector** (`#modal-memory`): View what SPIDY knows about you (preferences, facts, work habits), live search filter, add memory form, and one-click fact deletion (`DELETE /api/memory/{id}`).
+  - **Scheduler & Reminders Panel** (`#modal-schedule`): Interactive list of active countdowns and recurring background alerts with cancel buttons, plus quick reminder creation form.
+  - **System Audit Log Explorer** (`#modal-audit`): Searchable and filterable chronological record of executed tools, commands, timestamps, and security levels (`SAFE`, `CONFIRM`, `HIGH_RISK`).
+  - **Settings & Voice Studio** (`#modal-settings`): Personality profile selector (SPIDY, FRIDAY, EDITH), voice rate slider (`+0%` to `+35%`), hotkey viewer, and Windows boot auto-start persistence toggle.
+- **Live Environment Telemetry** (`src/server/app.py`, `src/ui_app/static/`):
+  - Added `GET /api/weather` endpoint providing live temperature, humidity, wind speed, condition, and location telemetry with graceful offline fallbacks.
+  - Dynamic top bar chip and Environment panel updates automatically every 60 seconds.
+- **Enhanced Settings Management**:
+  - `GET /api/settings` and `POST /api/settings` extended to query and toggle Windows auto-start persistence via registry (`tray_app.py`).
+- **Test Suite**:
+  - `tests/test_v2_ui_server.py` expanded to 14 unit tests covering weather, memory API, schedule API, audit API, and settings endpoints. 100% passing.
+
+## [Milestone 5 - Google Calendar & Workday Integrations] - 2026-10-30
+
+### Added
+- **Calendar Engine** (`src/calendar_engine.py`):
+  - Persistent JSON event storage (`data/calendar_events.json`) and Google Calendar API integration.
+  - Event parsing supporting 12h/24h clock and relative times.
+  - Free working slots computation across workday hours.
+  - Natural spoken daily agenda generation for executive briefings.
+- **Email Engine** (`src/email_engine.py`):
+  - Workday email triage, unread extraction, and executive inbox summaries.
+  - Contextual reply drafting (`draft_reply`) preserving professional tone.
+  - Strict Security Guardrail: Sending emails requires explicit user confirmation.
+- **Workday Tools** (`src/tools/`):
+  - `calendar_agenda`: view schedule, daily agenda, and free slots.
+  - `calendar_create`: schedule meetings and events with confirmation.
+  - `email_inbox`: check unread emails and inbox summary.
+  - `email_draft`: draft replies and handle confirmed email dispatch.
+- **Routines & UI Integration**:
+  - `morning_briefing` updated in `src/routines.py` to weave today's calendar meetings and unread email count into the spoken executive summary.
+  - New UI endpoints: `/api/calendar` (GET, POST, DELETE) and `/api/email/inbox`, `/api/email/draft`.
+  - Added `CALENDAR` and `INBOX` tabs to the Command Center dock.
+- **Test Suite**:
+  - `tests/test_v3_workday.py`: 15 unit tests covering calendar, email triage, sending security guardrails, morning briefing integration, and tools. 100% passing.
+
+## [Milestone 4 - Dynamic Agentic Planning with Vision Verification] - 2026-10-30
+
+### Added
+- **Dynamic Agentic Planner** (`src/agentic_planner.py`):
+  - Autonomous LLM multi-step plan generation with structured `TaskStep` composition.
+  - Graceful deterministic fallback to Phase 10 templates when offline.
+  - Human-readable J.A.R.V.I.S. execution blueprints formatted for console and UI WebSocket (`format_plan_for_user`, `plan_to_dict`).
+  - Multimodal Vision Verification: handles `vision:<expectation>` conditions via Gemini vision cortex or local OCR fallback.
+  - Dynamic Self-Correction: `replan_on_failure` generates corrective recovery steps and injects them live into the active running plan.
+- **Runner & Task Tool Integration** (`src/task_runner.py`, `src/task_planner.py`, `src/tools/run_task.py`):
+  - `TaskRunner` updated with `agentic_replanner` hook for runtime step injection and `vision:` verification condition evaluation.
+  - `parse_goal` supports `use_agentic=True`.
+  - `RunTaskTool` renders plan blueprint and runs with agentic self-correction.
+  - Added `/api/plan` endpoint in `src/server/app.py`.
+- **Test Suite**:
+  - `tests/test_v3_agentic_planner.py`: 13 automated tests covering dynamic plan creation, visual verification, self-correction step injection, and runner integration. 100% passing.
+
+## [Milestone 3 - Persistent Scheduler & Proactive Intelligence Watcher] - 2026-10-29
+
+### Added
+- **Scheduler Engine** (`src/scheduler.py`):
+  - Persistent job and reminder store surviving application restarts (`data/schedule.json`).
+  - Natural language relative time parser (`"in 15 minutes"`, `"in 2 hours"`, `"in 30s"`).
+  - Clock time parser with 12-hour AM/PM and 24-hour support (`"6 PM"`, `"18:30"`, `"tomorrow at 9 am"`).
+  - Recurring scheduled alert support (`hourly`, `daily`, `weekly`).
+  - Thread-safe atomic file writing.
+- **Proactive Intelligence Watcher** (`src/proactive_watcher.py`):
+  - Low-power autonomous background daemon.
+  - Monitors and announces scheduled reminders when due.
+  - Hardware battery monitor via `psutil`: warns at 15% and issues critical alert at 8% on battery power.
+  - Workspace Git inspector: notices lingering uncommitted modifications across sessions.
+  - Strict Interrupt Budget: enforces 15-minute cooldown between non-critical alerts, respects quiet hours (10:30 PM - 7:30 AM) and Focus Mode.
+- **Scheduler Tool Plugins** (`src/tools/`):
+  - `schedule_reminder`: allows hands-free voice or LLM reminder creation (`"remind me in 30 minutes to check the build"`).
+  - `list_reminders`: lists all active and pending reminders.
+  - `cancel_reminder`: cancels reminders by ID or topic.
+- **Desktop UI & API Integration** (`src/server/app.py`, `src/ui_app/static/`):
+  - Added `/api/schedule` endpoint (GET, POST, DELETE).
+  - Added `SCHEDULE` dock tab to Holographic Command Center.
+  - Real-time CPU telemetry via `psutil.cpu_percent()`.
+  - WebSocket proactive alert broadcasting (`type: "proactive_alert"`).
+- **Test Suite**:
+  - `tests/test_v3_scheduler.py`: 12 automated unit tests covering relative/clock parsing, recurring intervals, quiet hours, interrupt budget, battery alerts, and reminder tools. 100% passing.
+
+## [Milestone 2 - Natural Interruptible Voice & Barge-In] - 2026-10-29
+
+### Added
+- **Instant Speech Interruption Engine** (`src/voice_engine.py`):
+  - Sliced playback monitor with `_stop_event` flag breaking sounddevice audio within 40ms.
+  - Added `stop_speaking()` and `interrupt()` methods to halt audio playback immediately from any thread.
+  - Fixed voice switching glitch in background threads by enforcing explicit event loop binding and Unicode punctuation sanitization.
+- **Barge-In Voice Loop** (`src/voice_loop.py`):
+  - Push-to-Talk Hotkey (`Ctrl+Shift+Space`) interrupts ongoing speech instantly with 0ms delay and switches straight to listening.
+  - `speak_with_barge_in()` vocal interruption detector: listens in background during playback for stop cues (`"stop"`, `"jarvis"`, `"hold on"`, `"cancel"`) or spoken commands to interrupt Jarvis mid-sentence.
+- **Test Suite**:
+  - `tests/test_v3_barge_in.py`: 5 unit tests validating stop event signaling, sounddevice halt calls, hotkey barge-in, and natural completion. 100% passing.
+
+## [Milestone 1 - Windows System Tray & Auto-Start Persistence] - 2026-10-29
+
+### Added
+- **Windows System Tray App** (`src/tray_app.py`):
+  - Sits quietly in Windows taskbar tray next to the system clock using ~0% CPU.
+  - High-tech 64x64 RGBA glowing Arc Reactor tray icon dynamically generated via PIL.
+  - Left-click toggles the Holographic Command Center window.
+  - Context menu: Status display, Open Command Center, Ambient Voice Assistant, Audio Mute toggle, Run at Windows Startup, and Graceful Exit.
+- **Auto-Boot Persistence**:
+  - Registry integration with `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+  - Query and toggle functions (`is_auto_start_enabled()`, `set_auto_start()`).
+- **Launcher Integration** (`src/ui_app/launcher.py`):
+  - Native WebView2 launcher starts tray icon in detached background thread.
+- **Test Suite**:
+  - `tests/test_v3_tray.py`: 7 automated unit tests covering icon generation, registry queries, startup toggles, and context menu structure. 100% passing.
+
+## [Phase V2.7 (Parts a & b) - Holographic Command Center UI & Confirmation Modal] - 2026-10-29
+
+### Added
+- **J.A.R.V.I.S. Command Center UI** (`src/ui_app/static/`):
+  - Completely redesigned widescreen layout matching the user's high-tech sci-fi HUD reference.
+  - Deep space matrix grid background with subtle neon cyan gridlines and vignette depth.
+  - Top bar with live time/date, latency metrics, and weather chip.
+  - Large central animated Arc Reactor Core with multi-ring radar sweeps and status chip.
+  - Left-hand **Activity Terminal Panel** with live timestamped operations and color-coded status syntax (info, success, warning, error).
+  - Right-hand **System Telemetry Panel** (CPU% progress bar, 4-box metrics grid for CPU, RAM, Disk, and Tools count).
+  - Conversation drawer with input box and directive transmit button.
+  - Bottom modular navigation dock (`SYSTEM`, `BRIEFING`, `VISION`, `FOCUS`, `RESEARCH`, `WRAP UP`, `AUDIT LOG`).
+- **Interactive Security Confirmation Modal** (Part b):
+  - Holographic alert modal overlay triggered automatically whenever a `CONFIRM` or `HIGH_RISK` action is attempted.
+  - Displays tool name, risk tier badge, and directive details.
+  - Thread-safe approval/denial resolution via `threading.Event()` and WebSocket `confirmation_response`.
+- **Backend Server Upgrades** (`src/server/app.py`):
+  - `/api/activity` endpoint for live activity retrieval.
+  - Cross-thread activity logger (`log_activity_event`) broadcasting live execution events.
+  - Enforced `auto_confirm=False` so dangerous actions must be approved in the UI modal before execution.
+- **Launcher Configuration** (`src/ui_app/launcher.py`):
+  - Expanded native WebView2 window to widescreen command center dimensions (`1240x820`).
+- **Test Suite**:
+  - `tests/test_v2_ui_server.py`: 7 automated tests covering status, history, activity, chat, and WebSocket confirmation flows. 100% passing.
+
+
+## [Phase V2.6 - Everyday Personal Workflows & Productivity Routines] - 2026-10-29
+
+
+
+### Added
+- **Productivity Routines Engine** (`src/routines.py`):
+  - Pre-built compound daily assistant routines with natural spoken feedback:
+    1. **Morning Briefing** (`"Good morning"`, `"Start my workday"`):
+       - Real-time system health checks (RAM load via native Win32, free disk space, uptime).
+       - Recalls user's stored priorities, active tasks, and personal notes from `data/memory.json`.
+       - Formats a natural spoken executive briefing.
+    2. **Day Wrap-Up** (`"Wrap up my day"`, `"End workday"`):
+       - Inspects Git repository (`git status --porcelain` and `git branch`) to alert on uncommitted/untracked code changes.
+       - Summarizes today's operations count and most active tools from `data/audit.log`.
+       - Reminds the user of pending items before signing off.
+    3. **Focus Mode** (`"Focus mode"`, `"Deep work"`):
+       - Engages a timed deep work session (customizable duration, e.g. 25m, 45m).
+       - Persists session telemetry to `data/focus_sessions.json`.
+       - Mutes unnecessary voice interruptions while standing by silently.
+    4. **Topic Research** (`"Research topic X"`, `"Deep dive on X"`):
+       - Synthesizes technical analysis with Gemini LLM reasoning (or structured synthesis offline).
+       - Generates and writes a clean Markdown dossier to `data/research/research_<topic>.md`.
+       - Provides a concise executive summary for spoken or visual feedback.
+- **Daily Routines Tool Plugin** (`src/tools/daily_routines.py`):
+  - First-class tool plugin with `PERMISSION_SAFE` integration.
+  - Exposes natural language keywords and Gemini function declaration schemas in `src/tool_schemas.py`.
+- **Test Suite**:
+  - `tests/test_v2_routines.py`: 8 comprehensive unit tests covering morning briefing, Git inspection, focus logging, research file generation, tool metadata, and intent parser routing. 100% passing.
+
+
+## [Phase V2.5 - Minimal Floating Desktop HUD / Status Overlay] - 2026-10-29
+
+
+### Added
+- **Desktop HUD & Arc Reactor Overlay** (`src/ui/hud_overlay.py`):
+  - Sleek, borderless, semi-transparent floating desktop widget for Windows (`-alpha 0.92`, dark glass aesthetic).
+  - Positioned non-intrusively in the bottom-right corner of the primary display, with smooth mouse-drag support across multi-monitor setups.
+  - Four distinct animated visual states:
+    - **IDLE**: Soft cyan breathing pulse (Jarvis standing by).
+    - **LISTENING**: Concentric expanding waveforms & bright glowing audio rings.
+    - **THINKING**: Amber rotating energy segment ring (Gemini & tool processing).
+    - **SPEAKING**: Green dynamic equalizing audio waveform bars.
+  - Dynamic Subtitle / Dialogue ribbon displaying real-time speech previews.
+  - Live Hardware Telemetry: native Win32 `kernel32.GlobalMemoryStatusEx` integration measuring real-time physical RAM utilization without external pip dependencies.
+  - Thread-safe command queue enabling non-blocking state updates from voice loops and background threads.
+- **Voice Loop Lifecycle Integration** (`src/voice_loop.py`):
+  - Automatically initializes floating HUD when voice mode starts.
+  - Smoothly drives HUD transitions across Standby -> Wake/Hotkey Listening -> LLM Thinking -> Neural Speech -> Standby.
+  - Dynamic personality switching reflects in HUD title and color tone.
+  - Graceful thread-safe cleanup on exit.
+- **Test Suite**:
+  - `tests/test_v2_hud.py`: 7 comprehensive unit tests verifying HUD initialization, color palette completeness, queue-driven state transitions, telemetry updates, Windows memory sampling, and background thread execution. 100% passing.
+
+
+## [Phase V2.4 - Offline Wake Word Engine & Push-to-Talk Hotkey] - 2026-10-29
+
+
+### Added
+- **Wake Word Engine** (`src/wake_detector.py`):
+  - Low-power wake word spotting for *"Jarvis"*, *"Hey Jarvis"*, *"Friday"*, *"Hey Friday"*, *"Edith"*, and *"Spidy"*.
+  - Compound single-breath command extraction (e.g., *"Jarvis, look at my screen"* activates, parses, and executes immediately without requiring repeated commands).
+  - Background filtering: ignores ambient noise and conversation until addressed directly.
+- **Push-to-Talk Windows Global Hotkey**:
+  - System-wide native Win32 `RegisterHotKey` daemon (`Ctrl + Shift + Space`).
+  - Activates Jarvis instantly from any background window or full-screen app without needing to speak a wake word.
+  - Zero external pip package dependencies; uses native `ctypes` and `user32.dll`.
+- **Voice Loop Upgrades** (`src/voice_loop.py`):
+  - Upgraded voice loop to ambient standby mode with Stark acoustic wake chimes.
+  - Non-blocking push-to-talk integration and graceful thread cleanup on shutdown.
+- **Test Suite**:
+  - `tests/test_v2_wake.py`: 7 comprehensive unit tests covering wake word extraction, single-breath compound commands, case-insensitivity, noise filtering, hotkey lifecycle, and thread safety. All passing.
+
+
+## [Phase V2.3 - Multimodal Vision Eyes ("Look at My Screen")] - 2026-10-28
+
+### Added
+- **Multimodal Vision Agent** (`src/vision_agent.py`):
+  - Integrates Gemini Multimodal Vision with SPIDY's `screen_capture.py` engine.
+  - Inspects full desktop or active foreground window to answer natural visual questions.
+  - Resolves UI errors, visible code bugs in terminals/IDEs, open documents, and website layouts.
+  - Smart image downscaling (max dimension 1920) preserving crisp text while ensuring ultra-fast API transmission.
+  - Offline local fallback: automatically switches to local OCR text extraction if cloud vision is unreachable.
+- **New Vision Tool Plugin** (`src/tools/look_at_screen.py`):
+  - `look_at_screen` (`PERMISSION_SAFE`) — Visually inspects the screen or active window with AI vision.
+  - Keywords: `look at screen`, `look at my screen`, `inspect screen`, `check screen`, `analyze screen`, `see screen`.
+  - Full schema representation in `src/tool_schemas.py` for autonomous LLM function calling.
+- **Test Suite**:
+  - `tests/test_v2_vision.py`: 7 comprehensive unit tests covering image preparation/downscaling, mocked Gemini vision responses, local OCR fallback, tool registration, execution, and intent routing. All passing.
+
+
 ## [Phase V2.2 - Conversational LLM Brain & Function Calling] - 2026-10-28
 
 ### Added
