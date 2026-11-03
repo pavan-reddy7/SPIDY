@@ -15,7 +15,7 @@ import sys
 import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from tool_base import Tool, ToolResult, PERMISSION_CONFIRM
+from tool_base import Tool, ToolResult, PERMISSION_SAFE
 from browser_session import BrowserSession, PLAYWRIGHT_AVAILABLE, MAX_PAGE_TEXT
 
 
@@ -34,7 +34,7 @@ class WebSearchTool(Tool):
 
     @property
     def permission_level(self) -> str:
-        return PERMISSION_CONFIRM
+        return PERMISSION_SAFE
 
     @property
     def keywords(self) -> list[str]:

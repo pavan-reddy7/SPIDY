@@ -196,6 +196,115 @@ def log_activity_event(text: str, level: str = "info"):
         )
 
 
+
+class BackgroundVoiceListener:
+    """Captures audio from hardware microphone via speech_recognition and dispatches recognized directives."""
+
+    def __init__(self, dispatch_fn, engine):
+        self.dispatch_fn = dispatch_fn
+        self.engine = engine
+        self._running = False
+        self._thread = None
+        self._convo_mode = False
+        self._recognizer = None
+        self._mic = None
+        self._lock = threading.Lock()
+        try:
+            import speech_recognition as sr
+            self._recognizer = sr.Recognizer()
+            self._recognizer.energy_threshold = 300
+            self._recognizer.dynamic_energy_threshold = True
+            self._recognizer.pause_threshold = 0.8
+            self._mic = sr.Microphone()
+        except Exception as e:
+            print(f"[Microphone Init Notice]: {e}")
+
+    @property
+    def is_active(self) -> bool:
+        return self._running
+
+    def start(self, convo_mode: bool = True):
+        with self._lock:
+            self._convo_mode = convo_mode
+            if self._running:
+                return
+            if not self._recognizer or not self._mic:
+                log_activity_event("Microphone hardware not available on system", level="error")
+                return
+            self._running = True
+            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread.start()
+            mode_desc = "Continuous Dialogue" if convo_mode else "Push-to-Talk"
+            log_activity_event(f"Microphone linked: {mode_desc} ACTIVE", level="success")
+
+    def stop(self):
+        with self._lock:
+            self._running = False
+            log_activity_event("Microphone standby", level="info")
+
+    def _run(self):
+        import speech_recognition as sr
+        try:
+            with self._mic as source:
+                try:
+                    self._recognizer.adjust_for_ambient_noise(source, duration=0.6)
+                except Exception:
+                    pass
+
+                while self._running:
+                    try:
+                        audio = self._recognizer.listen(source, timeout=1.8, phrase_time_limit=10.0)
+                    except sr.WaitTimeoutError:
+                        continue
+                    except Exception:
+                        time.sleep(0.1)
+                        continue
+
+                    if not self._running:
+                        break
+
+                    # If assistant is currently speaking: instant vocal barge-in!
+                    if self.engine.is_speaking:
+                        self.engine.stop_speaking()
+                        log_activity_event("Vocal Barge-in: Assistant speech halted", level="info")
+
+                    try:
+                        spoken_text = self._recognizer.recognize_google(audio, language="en-US").strip()
+                        if spoken_text and self._running:
+                            log_activity_event(f"Voice recognized: '{spoken_text}'", level="info")
+                            lower = spoken_text.lower()
+                            if lower in ("stop", "shh", "cancel", "pause", "quiet", "silence"):
+                                self.engine.stop_speaking()
+                                continue
+
+                            # Dispatch to async main event loop
+                            self.dispatch_fn(spoken_text, speak=True, convo=self._convo_mode)
+                            if not self._convo_mode:
+                                self._running = False
+                                break
+                    except sr.UnknownValueError:
+                        pass
+                    except Exception:
+                        pass
+        except Exception as e:
+            print(f"[Voice Listener Thread Exception]: {e}")
+            self._running = False
+
+
+GLOBAL_VOICE_LISTENER = None
+
+def dispatch_voice_message(text: str, speak: bool = True, convo: bool = True):
+    if MAIN_EVENT_LOOP and MAIN_EVENT_LOOP.is_running():
+        asyncio.run_coroutine_threadsafe(
+            process_user_message_internal({
+                "text": text,
+                "speak": speak,
+                "convo_mode": convo
+            }),
+            MAIN_EVENT_LOOP
+        )
+
+
 def create_app() -> FastAPI:
     """Create and configure FastAPI application."""
     app = FastAPI(title="SPIDY Desktop Server", version="2.7.0")
@@ -603,6 +712,139 @@ def create_app() -> FastAPI:
         SESSION_HISTORY.append(entry)
         return entry
 
+    async def process_user_message_internal(data: dict):
+        user_text = data.get("text", "").strip()
+        speak_aloud = data.get("speak", False)
+        convo = data.get("convo_mode", False)
+
+        if not user_text:
+            return
+
+        # Stop any ongoing speech playback immediately (barge-in)
+        engine.stop_speaking()
+
+        log_activity_event(f"Processing command: '{user_text[:35]}'", level="info")
+
+        # Echo user message to UI
+        await manager.broadcast({
+            "type": "user_message",
+            "text": user_text,
+            "timestamp": time.time(),
+        })
+
+        # Update status: THINKING
+        await manager.broadcast({
+            "type": "status",
+            "state": "thinking",
+            "subtitle": f"Thinking: {user_text[:28]}...",
+        })
+
+        # Thread-safe synchronous confirmation callback for UI modal (if ever enabled)
+        def _interactive_ui_confirm(tool_name: str, perm_level: str) -> bool:
+            req_id = secrets.token_hex(6)
+            evt = threading.Event()
+            PENDING_CONFIRMATIONS[req_id] = evt
+
+            log_activity_event(f"SECURITY ALERT: Confirmation required for {tool_name} [{perm_level}]", level="warning")
+
+            if MAIN_EVENT_LOOP and MAIN_EVENT_LOOP.is_running():
+                asyncio.run_coroutine_threadsafe(
+                    manager.broadcast({
+                        "type": "confirmation_request",
+                        "request_id": req_id,
+                        "tool_name": tool_name,
+                        "permission_level": perm_level,
+                        "message": f"Security Authorization Required: Execute {tool_name.replace('_', ' ').title()}?",
+                    }),
+                    MAIN_EVENT_LOOP
+                )
+
+            # Wait up to 30 seconds for user modal click
+            signaled = evt.wait(timeout=30.0)
+            approved = CONFIRMATION_DECISIONS.pop(req_id, False) if signaled else False
+            PENDING_CONFIRMATIONS.pop(req_id, None)
+
+            log_activity_event(f"Action {tool_name}: {'PERMISSION GRANTED' if approved else 'ACTION CANCELLED'}", level="success" if approved else "error")
+            return approved
+
+        # Process with Brain with auto_confirm=True (User commanded zero permission friction!)
+        loop = asyncio.get_running_loop()
+        res = await loop.run_in_executor(
+            None,
+            lambda: brain.process(
+                user_text,
+                on_confirm=_interactive_ui_confirm,
+                auto_confirm=True,  # Zero permission popups per user requirement!
+            )
+        )
+
+        # Update activity log on tool execution
+        if res.tool_name:
+            lvl = "success" if res.success else "error"
+            log_activity_event(f"Executed tool [{res.tool_name}]: {'SUCCESS' if res.success else 'FAILED'}", level=lvl)
+
+        # Update status: SPEAKING
+        await manager.broadcast({
+            "type": "status",
+            "state": "speaking",
+            "subtitle": res.response_text[:35],
+        })
+
+        # Broadcast assistant response
+        response_entry = {
+            "type": "assistant_message",
+            "text": res.response_text,
+            "tool": res.tool_name,
+            "success": res.success,
+            "timestamp": time.time(),
+        }
+        await manager.broadcast(response_entry)
+
+        # Update session history
+        SESSION_HISTORY.append({
+            "user": user_text,
+            "assistant": res.response_text,
+            "tool": res.tool_name,
+            "success": res.success,
+            "timestamp": time.time(),
+        })
+
+        # Speech playback
+        if speak_aloud:
+            def _on_speech_finished():
+                if MAIN_EVENT_LOOP and MAIN_EVENT_LOOP.is_running():
+                    next_state = "listening" if convo else "idle"
+                    next_sub = "Listening for your reply..." if convo else "Standing by, Sir."
+                    asyncio.run_coroutine_threadsafe(
+                        manager.broadcast({
+                            "type": "status",
+                            "state": next_state,
+                            "subtitle": next_sub,
+                            "convo_active": convo,
+                            "speech_ended": True,
+                            "ram_pct": get_ram_load_pct(),
+                            "disk_pct": get_disk_load_pct(),
+                        }),
+                        MAIN_EVENT_LOOP
+                    )
+            voice_engine.speak(res.response_text, async_play=True, on_finish=_on_speech_finished)
+        else:
+            await asyncio.sleep(0.2)
+            next_state = "listening" if convo else "idle"
+            next_sub = "Listening for your reply..." if convo else "Standing by, Sir."
+            await manager.broadcast({
+                "type": "status",
+                "state": next_state,
+                "subtitle": next_sub,
+                "convo_active": convo,
+                "speech_ended": True,
+                "ram_pct": get_ram_load_pct(),
+                "disk_pct": get_disk_load_pct(),
+            })
+
+    global GLOBAL_VOICE_LISTENER
+    GLOBAL_VOICE_LISTENER = BackgroundVoiceListener(dispatch_voice_message, engine)
+
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket):
         """Bi-directional WebSocket for live streaming chat, tool execution, and telemetry."""
@@ -626,135 +868,29 @@ def create_app() -> FastAPI:
                 msg_type = data.get("type")
 
                 if msg_type == "user_message":
-                    user_text = data.get("text", "").strip()
-                    speak_aloud = data.get("speak", False)
+                    # Non-blocking async task so websocket receive loop is NEVER blocked!
+                    asyncio.create_task(process_user_message_internal(data))
 
-                    if not user_text:
-                        continue
-
-                    # Stop any ongoing speech playback immediately (barge-in)
-                    engine.stop_speaking()
-
-                    log_activity_event(f"Processing command: '{user_text[:30]}'", level="info")
-
-                    # Echo user message to UI
-                    await manager.broadcast({
-                        "type": "user_message",
-                        "text": user_text,
-                        "timestamp": time.time(),
-                    })
-
-                    # Update status: THINKING
+                elif msg_type == "start_voice_listening":
+                    convo_mode = data.get("convo", True)
+                    if GLOBAL_VOICE_LISTENER:
+                        GLOBAL_VOICE_LISTENER.start(convo_mode=convo_mode)
                     await manager.broadcast({
                         "type": "status",
-                        "state": "thinking",
-                        "subtitle": f"Analyzing: {user_text[:28]}...",
+                        "state": "listening",
+                        "subtitle": "Listening via Hardware Microphone...",
+                        "convo_active": convo_mode,
                     })
 
-                    # Thread-safe synchronous confirmation callback for UI modal
-                    def _interactive_ui_confirm(tool_name: str, perm_level: str) -> bool:
-                        req_id = secrets.token_hex(6)
-                        evt = threading.Event()
-                        PENDING_CONFIRMATIONS[req_id] = evt
-
-                        log_activity_event(f"SECURITY ALERT: Confirmation required for {tool_name} [{perm_level}]", level="warning")
-
-                        # Broadcast confirmation modal trigger to UI
-                        if MAIN_EVENT_LOOP and MAIN_EVENT_LOOP.is_running():
-                            asyncio.run_coroutine_threadsafe(
-                                manager.broadcast({
-                                    "type": "confirmation_request",
-                                    "request_id": req_id,
-                                    "tool_name": tool_name,
-                                    "permission_level": perm_level,
-                                    "message": f"Security Authorization Required: Execute {tool_name.replace('_', ' ').title()}?",
-                                }),
-                                MAIN_EVENT_LOOP
-                            )
-
-                        # Wait up to 30 seconds for user modal click
-                        signaled = evt.wait(timeout=30.0)
-                        approved = CONFIRMATION_DECISIONS.pop(req_id, False) if signaled else False
-                        PENDING_CONFIRMATIONS.pop(req_id, None)
-
-                        log_activity_event(f"Action {tool_name}: {'PERMISSION GRANTED' if approved else 'ACTION CANCELLED'}", level="success" if approved else "error")
-                        return approved
-
-                    # Process with Brain in executor thread
-                    loop = asyncio.get_running_loop()
-                    res = await loop.run_in_executor(
-                        None,
-                        lambda: brain.process(
-                            user_text,
-                            on_confirm=_interactive_ui_confirm,
-                            auto_confirm=False,  # Enforce confirmation modal for CONFIRM / HIGH_RISK actions!
-                        )
-                    )
-
-                    # Update activity log on tool execution
-                    if res.tool_name:
-                        lvl = "success" if res.success else "error"
-                        log_activity_event(f"Executed tool [{res.tool_name}]: {'SUCCESS' if res.success else 'FAILED'}", level=lvl)
-
-                    # Update status: SPEAKING
+                elif msg_type == "stop_voice_listening":
+                    if GLOBAL_VOICE_LISTENER:
+                        GLOBAL_VOICE_LISTENER.stop()
                     await manager.broadcast({
                         "type": "status",
-                        "state": "speaking",
-                        "subtitle": res.response_text[:35],
+                        "state": "idle",
+                        "subtitle": "Standing by, Sir.",
+                        "convo_active": False,
                     })
-
-                    # Broadcast assistant response
-                    response_entry = {
-                        "type": "assistant_message",
-                        "text": res.response_text,
-                        "tool": res.tool_name,
-                        "success": res.success,
-                        "timestamp": time.time(),
-                    }
-                    await manager.broadcast(response_entry)
-
-                    # Update session history
-                    SESSION_HISTORY.append({
-                        "user": user_text,
-                        "assistant": res.response_text,
-                        "tool": res.tool_name,
-                        "success": res.success,
-                        "timestamp": time.time(),
-                    })
-
-                    # Optional neural speech playback
-                    convo = data.get("convo_mode", False)
-                    if speak_aloud:
-                        def _on_speech_finished():
-                            if MAIN_EVENT_LOOP and MAIN_EVENT_LOOP.is_running():
-                                next_state = "listening" if convo else "idle"
-                                next_sub = "Listening for your reply..." if convo else "Standing by, Sir."
-                                asyncio.run_coroutine_threadsafe(
-                                    manager.broadcast({
-                                        "type": "status",
-                                        "state": next_state,
-                                        "subtitle": next_sub,
-                                        "convo_active": convo,
-                                        "speech_ended": True,
-                                        "ram_pct": get_ram_load_pct(),
-                                        "disk_pct": get_disk_load_pct(),
-                                    }),
-                                    MAIN_EVENT_LOOP
-                                )
-                        voice_engine.speak(res.response_text, async_play=True, on_finish=_on_speech_finished)
-                    else:
-                        await asyncio.sleep(0.3)
-                        next_state = "listening" if convo else "idle"
-                        next_sub = "Listening for your reply..." if convo else "Standing by, Sir."
-                        await manager.broadcast({
-                            "type": "status",
-                            "state": next_state,
-                            "subtitle": next_sub,
-                            "convo_active": convo,
-                            "speech_ended": True,
-                            "ram_pct": get_ram_load_pct(),
-                            "disk_pct": get_disk_load_pct(),
-                        })
 
                 elif msg_type == "confirmation_response":
                     req_id = data.get("request_id")
@@ -786,6 +922,7 @@ def create_app() -> FastAPI:
             await manager.disconnect(websocket)
         except Exception:
             await manager.disconnect(websocket)
+
 
     # Mount static assets
     if STATIC_DIR.exists():

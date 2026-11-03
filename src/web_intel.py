@@ -161,3 +161,4 @@ _GLOBAL_WEB_INTEL = WebIntelEngine()
 def get_web_intel() -> WebIntelEngine:
     """Access the global WebIntelEngine instance."""
     return _GLOBAL_WEB_INTEL
+

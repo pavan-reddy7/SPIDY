@@ -138,6 +138,7 @@ class ProactiveWatcher:
                 capture_output=True,
                 text=True,
                 timeout=4,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if res.returncode == 0:
                 lines = [l for l in res.stdout.splitlines() if l.strip()]

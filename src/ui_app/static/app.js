@@ -123,8 +123,7 @@
 
         if (convoMode && (data.speech_ended || data.state === "listening" || (data.state === "idle" && !isSpeakingAssistant))) {
           setState("listening");
-          reactorSubtitle.textContent = "Listening for your reply...";
-          ensureSpeechRecognitionActive();
+          reactorSubtitle.textContent = "Listening via hardware mic...";
         }
         break;
 
@@ -248,117 +247,9 @@
     userInput.value = "";
   }
 
-  // --- Web Speech Recognition (Continuous ChatGPT Voice Mode) ---
-  function initSpeechRecognition() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn("[Voice Notice]: Speech Recognition API not available in WebView2 container.");
-      return null;
-    }
-
-    try {
-      const rec = new SpeechRecognition();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = "en-US";
-      rec.maxAlternatives = 1;
-
-      rec.onstart = () => {
-        isListeningSpeech = true;
-        console.log("[Voice]: Speech recognition started.");
-        if (convoMode) {
-          setState("listening");
-          reactorSubtitle.textContent = "Listening in continuous conversation mode...";
-        }
-      };
-
-      rec.onspeechstart = () => {
-        // Immediate vocal barge-in! If SPIDY is speaking, stop the audio!
-        if (isSpeakingAssistant || currentState === "speaking") {
-          console.log("[Barge-in]: User started speaking during playback.");
-          interruptAssistant();
-        }
-      };
-
-      rec.onresult = (event) => {
-        // Barge-in check on any incoming speech token
-        if (isSpeakingAssistant || currentState === "speaking") {
-          interruptAssistant();
-        }
-
-        let interimTranscript = "";
-        let finalTranscript = "";
-
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            finalTranscript += event.results[i][0].transcript;
-          } else {
-            interimTranscript += event.results[i][0].transcript;
-          }
-        }
-
-        // Live transcription in center HUD
-        if (interimTranscript && (convoMode || btnMic.classList.contains("active"))) {
-          reactorSubtitle.textContent = `"${interimTranscript.trim()}..."`;
-        }
-
-        if (finalTranscript.trim().length > 0) {
-          const spoken = finalTranscript.trim();
-          console.log("[Voice Utterance]:", spoken);
-
-          // Check for vocal interrupt commands
-          const lower = spoken.toLowerCase();
-          if (lower === "stop" || lower === "shh" || lower === "cancel" || lower === "pause" || lower === "quiet") {
-            interruptAssistant();
-            return;
-          }
-
-          sendUserDirective(spoken, true, true);
-        }
-      };
-
-      rec.onerror = (event) => {
-        console.warn("[Voice Warning]: Recognition error:", event.error);
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          addActivityRow(new Date().toLocaleTimeString(), "Microphone permission required for conversation mode", "warning");
-          convoMode = false;
-          btnConvo.classList.remove("active");
-          btnMic.classList.remove("active");
-        }
-      };
-
-      rec.onend = () => {
-        isListeningSpeech = false;
-        // In continuous convo mode, automatically restart recognition so it is ALWAYS listening
-        if (convoMode) {
-          setTimeout(() => {
-            if (convoMode && !isListeningSpeech) {
-              ensureSpeechRecognitionActive();
-            }
-          }, 200);
-        }
-      };
-
-      return rec;
-    } catch (err) {
-      console.warn("[Voice Error]: Could not initialize Web Speech API:", err);
-      return null;
-    }
-  }
-
-  function ensureSpeechRecognitionActive() {
-    if (!speechRecognizer) {
-      speechRecognizer = initSpeechRecognition();
-    }
-    if (speechRecognizer && !isListeningSpeech) {
-      try {
-        speechRecognizer.start();
-      } catch (e) {
-        // Already active or initializing
-      }
-    }
-  }
-
+  // --- Hardware Voice Listening (Driven by Python Speech Recognition) ---
+  // Push-to-Talk Mic & Continuous Convo Mode send WebSocket directives to backend
+  // which streams live audio from real physical microphone without WebView2 browser errors.
   // --- Confirmation Modal Handlers ---
   function openConfirmationModal(req) {
     currentConfirmationId = req.request_id;
@@ -393,35 +284,41 @@
     sendUserDirective(userInput.value);
   });
 
-  // Push-to-Talk Mic Button
+  // Push-to-Talk Mic Button (Hardware Mic via Python Backend)
   btnMic.addEventListener("click", () => {
     if (convoMode) {
       btnConvo.click();
       return;
     }
-    btnMic.classList.toggle("active");
-    if (btnMic.classList.contains("active")) {
+    const isActive = btnMic.classList.toggle("active");
+    if (isActive) {
       setState("listening");
-      reactorSubtitle.textContent = "Listening via microphone...";
-      ensureSpeechRecognitionActive();
+      reactorSubtitle.textContent = "Listening for directive...";
+      addActivityRow(new Date().toLocaleTimeString(), "Push-to-Talk microphone active", "info");
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "start_voice_listening", convo: false }));
+      }
     } else {
       setState("idle");
-      if (speechRecognizer) {
-        try { speechRecognizer.stop(); } catch (e) {}
+      addActivityRow(new Date().toLocaleTimeString(), "Microphone standby", "info");
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "stop_voice_listening" }));
       }
     }
   });
 
-  // Continuous Conversation Mode Button (ChatGPT Voice Style)
+  // Continuous Conversation Mode Button (ChatGPT Voice Style via Hardware Mic)
   btnConvo.addEventListener("click", () => {
     convoMode = !convoMode;
     btnConvo.classList.toggle("active", convoMode);
 
     if (convoMode) {
-      addActivityRow(new Date().toLocaleTimeString(), "Continuous Conversation Mode ACTIVATED (Always Listening & Interruptible)", "success");
+      addActivityRow(new Date().toLocaleTimeString(), "Continuous Conversation Mode ACTIVATED (Microphone Linked & Interruptible)", "success");
       setState("listening");
       reactorSubtitle.textContent = "Conversation mode active - Speak naturally...";
-      ensureSpeechRecognitionActive();
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "start_voice_listening", convo: true }));
+      }
       // Greet user in voice if not already speaking
       if (!isSpeakingAssistant) {
         sendUserDirective("hello spidy, let's chat", true, true);
@@ -429,8 +326,8 @@
     } else {
       addActivityRow(new Date().toLocaleTimeString(), "Conversation Mode DEACTIVATED", "info");
       setState("idle");
-      if (speechRecognizer) {
-        try { speechRecognizer.stop(); } catch (e) {}
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "stop_voice_listening" }));
       }
     }
   });

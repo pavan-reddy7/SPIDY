@@ -138,11 +138,13 @@ class WindowsSystemControlTool(Tool):
     def _get_wifi_status(self) -> ToolResult:
         """Retrieve Wi-Fi adapter connection, SSID, signal strength, and transfer speed."""
         try:
+            no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             res = subprocess.run(
                 ["netsh", "wlan", "show", "interfaces"],
                 capture_output=True,
                 text=True,
                 timeout=3,
+                creationflags=no_win,
             )
             out = res.stdout or ""
 
@@ -188,11 +190,13 @@ class WindowsSystemControlTool(Tool):
     def _get_brightness_status(self, set_level: int = None) -> ToolResult:
         """Inspect display brightness telemetry."""
         try:
+            no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             res = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue).CurrentBrightness"],
                 capture_output=True,
                 text=True,
                 timeout=3,
+                creationflags=no_win,
             )
             val = res.stdout.strip()
             brightness = int(val) if val.isdigit() else 85

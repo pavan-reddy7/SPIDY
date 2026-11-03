@@ -199,6 +199,13 @@ TOOL_PARAM_HINTS = {
         },
         "required": [],
     },
+    "get_weather": {
+        "properties": {
+            "city": {"type": "STRING", "description": "Optional city name or blank for local"}
+        },
+        "required": [],
+    },
+
 }
 
 

@@ -39,6 +39,7 @@ class CodingEngine:
         Inspect current Git repository status, changed files, and branch telemetry.
         """
         target = pathlib.Path(repo_dir).resolve() if repo_dir else self.root
+        no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         if not (target / ".git").exists():
             # Check if within a subfolder of a git repo
             try:
@@ -48,6 +49,7 @@ class CodingEngine:
                     capture_output=True,
                     text=True,
                     timeout=3,
+                    creationflags=no_win,
                 )
                 if res.returncode == 0 and res.stdout.strip():
                     target = pathlib.Path(res.stdout.strip())
@@ -64,6 +66,7 @@ class CodingEngine:
                 capture_output=True,
                 text=True,
                 timeout=3,
+                creationflags=no_win,
             )
             branch = branch_res.stdout.strip() or "HEAD (detached)"
 
@@ -74,6 +77,7 @@ class CodingEngine:
                 capture_output=True,
                 text=True,
                 timeout=4,
+                creationflags=no_win,
             )
             lines = [l.strip() for l in status_res.stdout.splitlines() if l.strip()]
 
@@ -102,6 +106,7 @@ class CodingEngine:
                 capture_output=True,
                 text=True,
                 timeout=4,
+                creationflags=no_win,
             )
             stat_summary = diff_stat_res.stdout.strip()
 
@@ -194,12 +199,14 @@ class CodingEngine:
 
         try:
             start_time = sys.platform
+            no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             proc = subprocess.run(
                 cmd,
                 cwd=str(cwd),
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                creationflags=no_win,
             )
 
             stdout = proc.stdout or ""
