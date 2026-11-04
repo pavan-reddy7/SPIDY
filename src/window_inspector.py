@@ -159,3 +159,4 @@ def get_chrome_tabs_summary() -> str:
     for idx, bw in enumerate(browser_wins, 1):
         lines.append(f"{idx}. {bw['app']}: \"{bw['title']}\"")
     return "\n".join(lines)
+

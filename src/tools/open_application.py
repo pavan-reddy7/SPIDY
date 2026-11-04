@@ -84,6 +84,27 @@ ALIAS_MAP: dict[str, str] = {
     "chatgpt": "chatgpt",
     "twitter": "twitter",
     "x": "twitter",
+    "leetcode": "leetcode",
+    "leet code": "leetcode",
+    "striver": "striver",
+    "gemini": "gemini",
+    "claude": "claude",
+    "meet": "meet",
+    "google meet": "meet",
+    "linkedin": "linkedin",
+    "instagram": "instagram",
+    # Additional Desktop Apps
+    "brave": "brave",
+    "firefox": "firefox",
+    "vlc": "vlc",
+    "word": "word",
+    "excel": "excel",
+    "powerpoint": "powerpoint",
+    "zoom": "zoom",
+    "teams": "teams",
+    "slack": "slack",
+    "cursor": "cursor",
+    "antigravity": "antigravity",
 }
 
 # ------------------------------------------------------------------ #
@@ -137,6 +158,39 @@ def _build_candidates() -> dict[str, list[str]]:
         "task_manager": ["taskmgr.exe"],
         "paint": ["mspaint.exe"],
         "snipping_tool": ["snippingtool.exe"],
+        "brave": [
+            os.path.join(lad, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            os.path.join(pf,  r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            os.path.join(pf86, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+        ],
+        "firefox": [
+            os.path.join(pf,  r"Mozilla Firefox\firefox.exe"),
+            os.path.join(pf86, r"Mozilla Firefox\firefox.exe"),
+        ],
+        "vlc": [
+            os.path.join(pf,  r"VideoLAN\VLC\vlc.exe"),
+            os.path.join(pf86, r"VideoLAN\VLC\vlc.exe"),
+        ],
+        "word": ["winword.exe"],
+        "excel": ["excel.exe"],
+        "powerpoint": ["powerpnt.exe"],
+        "zoom": [
+            os.path.join(app, r"Zoom\bin\Zoom.exe"),
+        ],
+        "teams": [
+            os.path.join(lad, r"Microsoft\Teams\current\Teams.exe"),
+            os.path.join(lad, r"Microsoft\WindowsApps\ms-teams.exe"),
+        ],
+        "slack": [
+            os.path.join(lad, r"slack\slack.exe"),
+        ],
+        "cursor": [
+            os.path.join(lad, r"Programs\cursor\Cursor.exe"),
+        ],
+        "antigravity": [
+            os.path.join(lad, r"Programs\Antigravity\Antigravity.exe"),
+            os.path.join(lad, r"Antigravity\Antigravity.exe"),
+        ],
     }
 
 
@@ -150,6 +204,13 @@ WEB_APPS: dict[str, tuple[str, str]] = {
     "reddit": ("Reddit", "https://www.reddit.com"),
     "chatgpt": ("ChatGPT", "https://chatgpt.com"),
     "twitter": ("Twitter / X", "https://x.com"),
+    "leetcode": ("LeetCode", "https://leetcode.com"),
+    "striver": ("TakeUForward", "https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2"),
+    "gemini": ("Google Gemini", "https://gemini.google.com"),
+    "claude": ("Claude", "https://claude.ai"),
+    "meet": ("Google Meet", "https://meet.google.com"),
+    "linkedin": ("LinkedIn", "https://www.linkedin.com"),
+    "instagram": ("Instagram", "https://www.instagram.com"),
 }
 
 
@@ -177,6 +238,24 @@ DISPLAY_NAMES: dict[str, str] = {
     "reddit": "Reddit",
     "chatgpt": "ChatGPT",
     "twitter": "Twitter / X",
+    "leetcode": "LeetCode",
+    "striver": "TakeUForward",
+    "gemini": "Google Gemini",
+    "claude": "Claude",
+    "meet": "Google Meet",
+    "linkedin": "LinkedIn",
+    "instagram": "Instagram",
+    "brave": "Brave Browser",
+    "firefox": "Mozilla Firefox",
+    "vlc": "VLC Media Player",
+    "word": "Microsoft Word",
+    "excel": "Microsoft Excel",
+    "powerpoint": "Microsoft PowerPoint",
+    "zoom": "Zoom",
+    "teams": "Microsoft Teams",
+    "slack": "Slack",
+    "cursor": "Cursor IDE",
+    "antigravity": "Antigravity",
 }
 
 
@@ -246,11 +325,37 @@ class OpenApplicationTool(Tool):
             or ALIAS_MAP.get(raw_lower.replace(" ", "_"))
         )
         if canonical is None:
+            # Smart fallback 1: Web URL or domain
+            if raw_lower.startswith(("http://", "https://", "www.")) or any(raw_lower.endswith(tld) for tld in (".com", ".org", ".net", ".io", ".co", ".ai", ".in")):
+                url = raw_lower if raw_lower.startswith(("http://", "https://")) else f"https://{raw_lower}"
+                try:
+                    import webbrowser
+                    webbrowser.open(url)
+                    return ToolResult(success=True, message=f"Opened {url} in your browser.", data={"url": url})
+                except Exception as e:
+                    return ToolResult(success=False, message=f"Failed to open {url}: {e}")
+
+            # Smart fallback 2: Executable found on system PATH
+            found_exe = shutil.which(raw_lower) or shutil.which(raw_lower + ".exe")
+            if found_exe and not any(bad in found_exe.lower() for bad in ("format", "diskpart", "del", "rmdir")):
+                try:
+                    subprocess.Popen([found_exe], shell=found_exe.lower().endswith((".cmd", ".bat")))
+                    return ToolResult(success=True, message=f"{raw.title()} is now open.", data={"exe": found_exe})
+                except Exception as e:
+                    return ToolResult(success=False, message=f"Error launching {raw}: {e}")
+
+            # Smart fallback 3: Windows Shell Execution
+            try:
+                os.startfile(raw)
+                return ToolResult(success=True, message=f"{raw.title()} launched successfully.")
+            except Exception:
+                pass
+
             return ToolResult(
                 success=False,
                 message=(
-                    f"'{raw}' is not in the allowed application list.\n"
-                    f"Allowed: {', '.join(sorted(set(DISPLAY_NAMES.values())))}"
+                    f"'{raw}' could not be opened. "
+                    f"Common apps: {', '.join(sorted(list(DISPLAY_NAMES.values())[:15]))}..."
                 )
             )
 

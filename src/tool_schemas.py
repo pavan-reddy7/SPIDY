@@ -205,6 +205,68 @@ TOOL_PARAM_HINTS = {
         },
         "required": [],
     },
+    "focus_window": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Name or partial title of the window/app to bring to the front (e.g. 'chrome', 'meet', 'vs code', 'terminal')"}
+        },
+        "required": ["target"],
+    },
+    "clipboard_control": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Action: 'read' (inspect clipboard text), 'write' (copy text to clipboard), or 'clear'"},
+            "text": {"type": "STRING", "description": "Text content to copy to clipboard (when action is 'write')"}
+        },
+        "required": ["action"],
+    },
+    "battery_status": {
+        "properties": {},
+        "required": [],
+    },
+    "network_diagnostics": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Optional specific diagnostic: 'wifi', 'ip', 'ping', or 'all'"}
+        },
+        "required": [],
+    },
+    "display_brightness": {
+        "properties": {
+            "level": {"type": "STRING", "description": "Target screen brightness percentage 0-100 or 'up', 'down' (e.g. '70')"}
+        },
+        "required": [],
+    },
+    "keyboard_action": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Key action: 'close_tab', 'new_tab', 'show_desktop', 'switch_window', 'enter', 'esc', 'copy', 'paste', 'type'"},
+            "text": {"type": "STRING", "description": "Text to type into active window (when action is 'type')"}
+        },
+        "required": ["action"],
+    },
+    "process_manager": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Action: 'top_ram', 'top_cpu', 'list', or 'kill'"},
+            "target": {"type": "STRING", "description": "Process name or PID to terminate (e.g. 'notepad', 'chrome', '14280')"}
+        },
+        "required": [],
+    },
+    "quick_notes": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Action: 'add', 'list', 'delete', or 'clear'"},
+            "text": {"type": "STRING", "description": "Note content to add or note number to delete"}
+        },
+        "required": [],
+    },
+    "media_control": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Action: 'volume_up', 'volume_down', 'mute', 'unmute', 'play', 'pause', 'next_track', 'prev_track'"}
+        },
+        "required": ["action"],
+    },
+    "windows_system_control": {
+        "properties": {
+            "action": {"type": "STRING", "description": "Action: 'lock_pc', 'battery', 'wifi', or 'brightness'"}
+        },
+        "required": ["action"],
+    },
 }
 
 
