@@ -267,6 +267,21 @@ TOOL_PARAM_HINTS = {
         },
         "required": ["action"],
     },
+    "send_chat_message": {
+        "properties": {
+            "recipient": {"type": "STRING", "description": "Contact or person to message (e.g. 'Bhargav', 'Mom', 'Rakesh')"},
+            "message": {"type": "STRING", "description": "Message text to send (e.g. 'HA', 'Are you there?', 'Hello')"},
+            "app": {"type": "STRING", "description": "Optional chat app: 'whatsapp', 'telegram', 'slack', 'teams'"}
+        },
+        "required": ["recipient", "message"],
+    },
+    "click_on_screen": {
+        "properties": {
+            "target": {"type": "STRING", "description": "Text or button name visible on screen to click (e.g. 'Submit', 'Bhargav', 'Send') or coordinates 'x, y'"},
+            "action": {"type": "STRING", "description": "'left' click, 'double' click, or 'right' click"}
+        },
+        "required": ["target"],
+    },
 }
 
 

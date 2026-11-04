@@ -134,3 +134,23 @@ def test_llm_brain_conversational_intelligence(registry):
         assert "quicksort" in res.response_text.lower() or "o(" in res.response_text.lower()
 
 
+def test_send_chat_message_tool_discovery(registry):
+    tool = registry.get("send_chat_message")
+    assert tool is not None
+    assert tool.permission_level == "SAFE"
+    # Parameter check
+    res = tool.execute(recipient="", message="")
+    assert res.success is False
+    assert "recipient" in res.message.lower() or "contact" in res.message.lower()
+
+
+def test_click_on_screen_tool_discovery(registry):
+    tool = registry.get("click_on_screen")
+    assert tool is not None
+    assert tool.permission_level == "SAFE"
+    res = tool.execute(target="")
+    assert res.success is False
+    assert "specify" in res.message.lower()
+
+
+
