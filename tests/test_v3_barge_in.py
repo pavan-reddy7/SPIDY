@@ -97,6 +97,130 @@ class TestVoiceBargeIn(unittest.TestCase):
             res = speak_with_barge_in("Short test.")
             self.assertFalse(res)
 
+    def test_voice_engine_current_speech_text(self):
+        """Verify that current_speech_text reflects the active spoken utterance while speaking."""
+        engine = VoiceEngine()
+        self.assertEqual(engine.current_speech_text, "")
+        engine._is_speaking = True
+        engine._current_text = "Good day, Sir. All systems optimal."
+        self.assertEqual(engine.current_speech_text, "Good day, Sir. All systems optimal.")
+        engine.stop_speaking()
+        self.assertEqual(engine.current_speech_text, "")
+        self.assertFalse(engine.is_speaking)
+
+    def test_background_voice_listener_self_echo_filtering(self):
+        """Verify that acoustic echo matching SPIDY's speech does not halt or dispatch."""
+        from server.app import BackgroundVoiceListener
+        engine = MagicMock()
+        engine.is_speaking = True
+        engine.current_speech_text = "It is currently 24 degrees and overcast in Hyderabad, Sir."
+        dispatched = []
+
+        def mock_dispatch(text, speak=True, convo=True):
+            dispatched.append(text)
+
+        listener = BackgroundVoiceListener(mock_dispatch, engine)
+        listener._running = True
+
+        mock_audio = MagicMock()
+        mock_source = MagicMock()
+        listener._recognizer = MagicMock()
+        listener._mic = MagicMock()
+        listener._mic.__enter__.return_value = mock_source
+
+        # First iteration: acoustic echo from speakers
+        # Second iteration: stop running
+        call_count = [0]
+        def mock_listen(source, timeout=None, phrase_time_limit=None):
+            call_count[0] += 1
+            if call_count[0] == 1:
+                return mock_audio
+            listener._running = False
+            return mock_audio
+
+        listener._recognizer.listen.side_effect = mock_listen
+        listener._recognizer.recognize_google.return_value = "overcast in Hyderabad"
+
+        listener._run()
+
+        # Engine speech should NOT have been stopped because it's self-echo
+        engine.stop_speaking.assert_not_called()
+        self.assertEqual(len(dispatched), 0)
+
+    def test_background_voice_listener_explicit_stop_keyword(self):
+        """Verify that saying 'stop' while speaking halts speech immediately."""
+        from server.app import BackgroundVoiceListener
+        engine = MagicMock()
+        engine.is_speaking = True
+        engine.current_speech_text = "Long response rambling on and on..."
+        dispatched = []
+
+        def mock_dispatch(text, speak=True, convo=True):
+            dispatched.append(text)
+
+        listener = BackgroundVoiceListener(mock_dispatch, engine)
+        listener._running = True
+
+        mock_audio = MagicMock()
+        mock_source = MagicMock()
+        listener._recognizer = MagicMock()
+        listener._mic = MagicMock()
+        listener._mic.__enter__.return_value = mock_source
+
+        call_count = [0]
+        def mock_listen(source, timeout=None, phrase_time_limit=None):
+            call_count[0] += 1
+            if call_count[0] == 1:
+                return mock_audio
+            listener._running = False
+            return mock_audio
+
+        listener._recognizer.listen.side_effect = mock_listen
+        listener._recognizer.recognize_google.return_value = "stop"
+
+        listener._run()
+
+        # Speech should be halted immediately
+        engine.stop_speaking.assert_called_once()
+        self.assertEqual(len(dispatched), 0)
+
+    def test_background_voice_listener_new_command_during_speech(self):
+        """Verify that saying a new directive halts speech and dispatches immediately."""
+        from server.app import BackgroundVoiceListener
+        engine = MagicMock()
+        engine.is_speaking = True
+        engine.current_speech_text = "Long response rambling on and on..."
+        dispatched = []
+
+        def mock_dispatch(text, speak=True, convo=True):
+            dispatched.append(text)
+
+        listener = BackgroundVoiceListener(mock_dispatch, engine)
+        listener._running = True
+
+        mock_audio = MagicMock()
+        mock_source = MagicMock()
+        listener._recognizer = MagicMock()
+        listener._mic = MagicMock()
+        listener._mic.__enter__.return_value = mock_source
+
+        call_count = [0]
+        def mock_listen(source, timeout=None, phrase_time_limit=None):
+            call_count[0] += 1
+            if call_count[0] == 1:
+                return mock_audio
+            listener._running = False
+            return mock_audio
+
+        listener._recognizer.listen.side_effect = mock_listen
+        listener._recognizer.recognize_google.return_value = "what is the time"
+
+        listener._run()
+
+        # Speech should be halted and new command dispatched
+        engine.stop_speaking.assert_called_once()
+        self.assertEqual(dispatched, ["what is the time"])
+
 
 if __name__ == "__main__":
     unittest.main()

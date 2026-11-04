@@ -69,11 +69,15 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  max-height: 100vh;
   width: 100vw;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 /* 1. Top HUD Bar */
 .hud-topbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -198,11 +202,13 @@ body {
 /* 2. Main 3-Column Layout */
 .hud-main-grid {
   flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 340px 1fr 340px;
-  gap: 16px;
-  padding: 16px 20px;
+  gap: 14px;
+  padding: 12px 20px;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 /* Common Panel Styling */
@@ -278,7 +284,10 @@ body {
 .hud-col-left {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .telemetry-compact-card {
@@ -337,11 +346,17 @@ body {
 /* Activity Terminal Panel (matches screenshot) */
 .activity-panel {
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .terminal-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   font-family: var(--font-mono);
   font-size: 11px;
   display: flex;
@@ -580,7 +595,19 @@ body {
 .hud-col-right {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.system-panel {
+  flex-shrink: 0;
+}
+
+.weather-panel,
+.environment-panel {
+  flex-shrink: 0;
 }
 
 /* System Panel */
@@ -697,17 +724,33 @@ body {
 /* Conversation Panel */
 .conversation-panel {
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .conversation-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 10px;
   background: #040812;
   font-size: 12.5px;
+  scrollbar-width: thin;
+}
+
+.conversation-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.conversation-body::-webkit-scrollbar-thumb {
+  background: #102A45;
+  border-radius: 2px;
 }
 
 .chat-placeholder {
@@ -789,24 +832,26 @@ body {
 
 /* Armor Panel (from screenshot) */
 .armor-panel {
-  min-height: 110px;
+  flex-shrink: 0;
+  max-height: 75px;
 }
 
 .armor-body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  padding: 6px 10px;
 }
 
 .armor-silhouette-box {
   width: 100%;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   cursor: pointer;
-  padding: 10px;
+  padding: 6px 10px;
   border: 1px dashed rgba(0, 229, 255, 0.2);
   border-radius: 4px;
   background: rgba(3, 7, 16, 0.4);
@@ -820,13 +865,14 @@ body {
 }
 
 .armor-arch-glow {
-  width: 34px;
-  height: 46px;
-  border-radius: 17px 17px 6px 6px;
+  width: 22px;
+  height: 28px;
+  border-radius: 11px 11px 4px 4px;
   border: 2px solid rgba(255, 82, 82, 0.5);
   box-shadow: 0 0 14px rgba(255, 23, 68, 0.35);
   position: relative;
-  margin-bottom: 6px;
+  margin-bottom: 0;
+  flex-shrink: 0;
   animation: armor-pulse 3s infinite alternate;
 }
 
@@ -840,8 +886,8 @@ body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--cyan-neon);
   box-shadow: 0 0 8px var(--cyan-neon);
@@ -856,7 +902,8 @@ body {
 
 /* 3. Bottom Modular Navigation Dock */
 .hud-dock-bar {
-  padding: 10px 20px 14px;
+  flex-shrink: 0;
+  padding: 8px 20px 10px;
   background: linear-gradient(0deg, rgba(6, 12, 24, 0.95) 0%, rgba(3, 7, 16, 0.7) 100%);
   border-top: 1px solid var(--border-cyan);
 }

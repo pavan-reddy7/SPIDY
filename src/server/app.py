@@ -213,7 +213,7 @@ class BackgroundVoiceListener:
             import speech_recognition as sr
             self._recognizer = sr.Recognizer()
             self._recognizer.energy_threshold = 300
-            self._recognizer.dynamic_energy_threshold = True
+            self._recognizer.dynamic_energy_threshold = False
             self._recognizer.pause_threshold = 0.8
             self._mic = sr.Microphone()
         except Exception as e:
@@ -243,49 +243,85 @@ class BackgroundVoiceListener:
             log_activity_event("Microphone standby", level="info")
 
     def _run(self):
+        import re
         import speech_recognition as sr
+
+        INTERRUPT_KEYWORDS = {
+            "stop", "shut up", "quiet", "silence", "shh", "pause",
+            "cancel", "wait", "hold on", "hold up", "enough",
+            "stop talking", "spidy stop", "hey spidy stop", "spidey stop"
+        }
+
         try:
             with self._mic as source:
                 try:
-                    self._recognizer.adjust_for_ambient_noise(source, duration=0.6)
+                    self._recognizer.adjust_for_ambient_noise(source, duration=0.5)
+                    # Clamp energy threshold to a responsive level
+                    if self._recognizer.energy_threshold > 450:
+                        self._recognizer.energy_threshold = 350
+                    elif self._recognizer.energy_threshold < 150:
+                        self._recognizer.energy_threshold = 200
                 except Exception:
-                    pass
+                    self._recognizer.energy_threshold = 300
+                self._recognizer.dynamic_energy_threshold = False
 
                 while self._running:
                     try:
-                        audio = self._recognizer.listen(source, timeout=1.8, phrase_time_limit=10.0)
+                        audio = self._recognizer.listen(source, timeout=2.0, phrase_time_limit=12.0)
                     except sr.WaitTimeoutError:
                         continue
                     except Exception:
-                        time.sleep(0.1)
+                        time.sleep(0.05)
                         continue
 
                     if not self._running:
                         break
 
-                    # If assistant is currently speaking: instant vocal barge-in!
-                    if self.engine.is_speaking:
-                        self.engine.stop_speaking()
-                        log_activity_event("Vocal Barge-in: Assistant speech halted", level="info")
-
                     try:
                         spoken_text = self._recognizer.recognize_google(audio, language="en-US").strip()
-                        if spoken_text and self._running:
-                            log_activity_event(f"Voice recognized: '{spoken_text}'", level="info")
-                            lower = spoken_text.lower()
-                            if lower in ("stop", "shh", "cancel", "pause", "quiet", "silence"):
-                                self.engine.stop_speaking()
-                                continue
+                    except (sr.UnknownValueError, Exception):
+                        spoken_text = ""
 
-                            # Dispatch to async main event loop
-                            self.dispatch_fn(spoken_text, speak=True, convo=self._convo_mode)
-                            if not self._convo_mode:
-                                self._running = False
-                                break
-                    except sr.UnknownValueError:
-                        pass
-                    except Exception:
-                        pass
+                    if not spoken_text or not self._running:
+                        continue
+
+                    lower = spoken_text.lower()
+
+                    # Check if the assistant is currently speaking
+                    if self.engine.is_speaking:
+                        # 1. Did the user speak an intentional interrupt command?
+                        if lower in INTERRUPT_KEYWORDS or any(lower.startswith(w + " ") for w in ("stop", "cancel", "shut up", "pause", "wait")):
+                            self.engine.stop_speaking()
+                            log_activity_event(f"Vocal Barge-in: Assistant speech halted ('{spoken_text}')", level="warning")
+                            continue
+
+                        # 2. Check if this audio is acoustic echo from SPIDY's own voice played through speakers
+                        current_speech = getattr(self.engine, "current_speech_text", "")
+                        if current_speech:
+                            spoken_words = [w for w in re.findall(r'\b[a-z0-9]+\b', lower) if len(w) > 2]
+                            speech_words = set(re.findall(r'\b[a-z0-9]+\b', current_speech.lower()))
+                            if spoken_words and speech_words:
+                                matches = sum(1 for w in spoken_words if w in speech_words)
+                                ratio = matches / len(spoken_words)
+                                if ratio >= 0.45:
+                                    # Speaker acoustic echo detected — ignore it so SPIDY continues speaking!
+                                    continue
+
+                        # 3. User barged in with a brand new command while SPIDY was speaking
+                        self.engine.stop_speaking()
+                        log_activity_event(f"Vocal Barge-in: User interrupted with '{spoken_text}'", level="info")
+                    else:
+                        log_activity_event(f"Voice recognized: '{spoken_text}'", level="info")
+
+                    # If user said a standalone stop while assistant wasn't speaking, just acknowledge
+                    if lower in INTERRUPT_KEYWORDS:
+                        continue
+
+                    # Dispatch to async main event loop
+                    self.dispatch_fn(spoken_text, speak=True, convo=self._convo_mode)
+                    if not self._convo_mode:
+                        self._running = False
+                        break
         except Exception as e:
             print(f"[Voice Listener Thread Exception]: {e}")
             self._running = False

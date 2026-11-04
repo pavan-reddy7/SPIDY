@@ -112,6 +112,7 @@ class VoiceEngine:
         self.honorific = profile.get("honorific", "")
 
         self._is_speaking = False
+        self._current_text = ""
         self._playback_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._cache_dir = CACHE_DIR
@@ -331,13 +332,18 @@ class VoiceEngine:
             print(f"\n[{speaker_name}]: {clean_text}")
 
         def _do_speak():
+            self._is_speaking = True
+            self._current_text = clean_text
+            self._stop_event.clear()
             try:
                 # Try high-fidelity neural speech
                 success = self._speak_neural(clean_text, async_play=False)
-                if not success:
+                if not success and not self._stop_event.is_set():
                     # Fallback to local pyttsx3
                     self._speak_pyttsx3(clean_text)
             finally:
+                self._is_speaking = False
+                self._current_text = ""
                 if on_finish:
                     try:
                         on_finish()
@@ -358,6 +364,7 @@ class VoiceEngine:
         except Exception:
             pass
         self._is_speaking = False
+        self._current_text = ""
 
     def interrupt(self) -> None:
         """Alias for stop_speaking for barge-in workflows."""
@@ -367,6 +374,11 @@ class VoiceEngine:
     def is_speaking(self) -> bool:
         """Check if speech is currently outputting."""
         return self._is_speaking
+
+    @property
+    def current_speech_text(self) -> str:
+        """Return the current text being spoken, or empty if silent."""
+        return self._current_text if self._is_speaking else ""
 
 
 # Module-level default singleton instance
