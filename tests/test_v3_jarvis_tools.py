@@ -122,3 +122,15 @@ def test_open_application_web_app(registry):
     res = tool.execute(target="leetcode")
     assert res.success is True
     assert "LeetCode" in res.message
+
+
+def test_llm_brain_conversational_intelligence(registry):
+    from llm_brain import LLMBrain
+    brain = LLMBrain(registry)
+    if brain.is_available():
+        res = brain.process("What is the time complexity of quicksort?")
+        assert res.success is True
+        assert len(res.response_text) > 30
+        assert "quicksort" in res.response_text.lower() or "o(" in res.response_text.lower()
+
+

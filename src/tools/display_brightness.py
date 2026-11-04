@@ -110,3 +110,4 @@ class DisplayBrightnessTool(Tool):
             return ToolResult(success=True, message=f"Current display brightness is {curr}%.", data={"brightness": curr})
 
         return ToolResult(success=True, message="Display brightness query complete (external monitor / fixed backlight).")
+

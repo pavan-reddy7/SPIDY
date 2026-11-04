@@ -193,3 +193,4 @@ class KeyboardActionTool(Tool):
             return ToolResult(success=True, message=f"Typed text into active window: \"{text}\"")
 
         return ToolResult(success=False, message=f"Unknown keyboard action: '{action}'. Available: close_tab, new_tab, show_desktop, enter, esc, type.")
+

@@ -235,3 +235,4 @@ class ProcessManagerTool(Tool):
             total_procs = len(list(psutil.process_iter()))
             msg = f"System currently running {total_procs} processes. Top consumers:\n" + "\n".join(summary_lines)
             return ToolResult(success=True, message=msg, data={"total_processes": total_procs, "top_ram": ram_procs})
+

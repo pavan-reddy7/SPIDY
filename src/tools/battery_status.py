@@ -88,3 +88,4 @@ class BatteryStatusTool(Tool):
                 "status": status_str,
             }
         )
+

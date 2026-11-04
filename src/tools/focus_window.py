@@ -120,3 +120,4 @@ class FocusWindowTool(Tool):
             message=msg,
             data={"target": target}
         )
+

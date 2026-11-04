@@ -113,3 +113,4 @@ class NetworkDiagnosticsTool(Tool):
                 "hostname": hostname,
             }
         )
+

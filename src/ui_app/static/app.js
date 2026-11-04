@@ -189,6 +189,110 @@
     activityFeed.scrollTop = activityFeed.scrollHeight;
   }
 
+  // --- Clipboard Helper & Visual Feedback ---
+  function copyTextToClipboard(text, btnElement) {
+    if (!text) return;
+    const onSuccess = () => {
+      if (btnElement) {
+        const orig = btnElement.innerHTML;
+        btnElement.classList.add("copied");
+        btnElement.innerHTML = "✓ Copied!";
+        setTimeout(() => {
+          btnElement.classList.remove("copied");
+          btnElement.innerHTML = orig;
+        }, 1600);
+      }
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+        fallbackCopyText(text, onSuccess);
+      });
+    } else {
+      fallbackCopyText(text, onSuccess);
+    }
+  }
+
+  function fallbackCopyText(text, callback) {
+    try {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-9999px";
+      textArea.style.top = "-9999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      document.execCommand("copy");
+      textArea.remove();
+      if (callback) callback();
+    } catch (err) {
+      console.error("Clipboard copy failed:", err);
+    }
+  }
+
+  window.copyCodeBlock = function(btn) {
+    const codeEl = btn.closest(".chat-code-container").querySelector("pre code");
+    if (codeEl) {
+      copyTextToClipboard(codeEl.innerText, btn);
+    }
+  };
+
+  // --- Lightweight Gemini Markdown Renderer ---
+  function renderMarkdownToHtml(raw) {
+    if (!raw) return "";
+
+    // 1. Separate code blocks to protect them from inline parsing
+    const codeBlocks = [];
+    let processed = raw.replace(/```(\w*)\n([\s\S]*?)```/g, (match, lang, code) => {
+      const idx = codeBlocks.length;
+      const safeLang = lang || "code";
+      const escapedCode = code
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+      const blockHtml = `
+        <div class="chat-code-container">
+          <div class="chat-code-header">
+            <span>${safeLang}</span>
+            <button class="chat-code-copy-btn" onclick="copyCodeBlock(this)">Copy Code</button>
+          </div>
+          <pre><code>${escapedCode}</code></pre>
+        </div>
+      `;
+      codeBlocks.push(blockHtml);
+      return `__CODE_BLOCK_${idx}__`;
+    });
+
+    // 2. Escape HTML on text outside code blocks
+    processed = processed
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // 3. Inline formatting
+    // Inline code `code`
+    processed = processed.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+    // Bold **text**
+    processed = processed.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    // Headers ### Title
+    processed = processed.replace(/^### (.*)$/gm, '<strong style="color: #00E5FF; display: block; margin: 6px 0 2px 0;">$1</strong>');
+    processed = processed.replace(/^## (.*)$/gm, '<strong style="color: #00E5FF; font-size: 13.5px; display: block; margin: 8px 0 3px 0;">$1</strong>');
+    // Bullet points
+    processed = processed.replace(/^\s*[-*•]\s+(.*)$/gm, '<div style="padding-left: 10px; margin: 2px 0;">• $1</div>');
+    // Line breaks
+    processed = processed.replace(/\n\n+/g, '<div style="margin: 8px 0;"></div>');
+    processed = processed.replace(/\n/g, '<br>');
+
+    // 4. Reinsert code blocks
+    codeBlocks.forEach((blockHtml, idx) => {
+      processed = processed.replace(`__CODE_BLOCK_${idx}__`, blockHtml);
+    });
+
+    return processed;
+  }
+
   // --- Chat Stream ---
   function appendChatMessage(role, text, tool = null) {
     if (!text) return;
@@ -198,13 +302,39 @@
 
     const bubble = document.createElement("div");
     bubble.className = `chat-bubble ${role}`;
-    bubble.textContent = text;
+
+    // Header with role title and Copy button
+    const header = document.createElement("div");
+    header.className = "chat-bubble-header";
+
+    const sender = document.createElement("span");
+    sender.className = "chat-bubble-sender";
+    sender.textContent = role === "assistant" ? "SPIDY" : "YOU";
+    header.appendChild(sender);
+
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "chat-copy-btn";
+    copyBtn.innerHTML = "📋 Copy";
+    copyBtn.title = "Copy message text";
+    copyBtn.onclick = (e) => {
+      e.stopPropagation();
+      copyTextToClipboard(text, copyBtn);
+    };
+    header.appendChild(copyBtn);
+
+    bubble.appendChild(header);
+
+    // Body content (with markdown / code formatting)
+    const contentDiv = document.createElement("div");
+    contentDiv.className = "chat-bubble-content";
+    contentDiv.innerHTML = renderMarkdownToHtml(text);
+    bubble.appendChild(contentDiv);
 
     if (role === "assistant" && tool && tool !== "conversation") {
       const badge = document.createElement("div");
       badge.style.fontSize = "10px";
       badge.style.color = "#00E5FF";
-      badge.style.marginTop = "4px";
+      badge.style.marginTop = "6px";
       badge.style.fontFamily = "Consolas, monospace";
       badge.textContent = `[TOOL: ${tool}]`;
       bubble.appendChild(badge);

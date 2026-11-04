@@ -169,3 +169,4 @@ class QuickNotesTool(Tool):
                 success=False,
                 message="Unknown action. Supported actions: 'add', 'list', 'delete', 'clear'."
             )
+

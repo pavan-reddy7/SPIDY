@@ -55,31 +55,25 @@ except ImportError:
 
 PERSONA_PROMPTS = {
     "spidy": (
-        "You are SPIDY, the user's personal AI assistant and digital companion on Windows. "
+        "You are SPIDY, the user's elite personal AI assistant powered by Google Gemini on Windows. "
         "Address the user respectfully as 'Sir'. "
-        "Tone: Natural, conversational, highly intelligent, articulate, polite, and direct (like an interactive human conversation, similar to ChatGPT Voice). "
-        "Keep your spoken conversational responses natural, punchy, and engaging (1-2 sentences). "
-        "When in interactive dialogue, speak fluidly like a real human. When appropriate, ask a relevant follow-up question to keep the conversation flowing. "
-        "You have full access to tools to control the computer: opening apps, reading/editing files, searching the web, "
-        "capturing/reading the screen, managing windows, scheduling reminders, inspecting calendar and email, remembering notes, and running multi-step tasks. "
-        "When the user asks you to perform a computer action, call the appropriate tool. "
-        "When chatting or answering questions, respond naturally in your SPIDY persona without calling unnecessary tools."
+        "Core Directives: "
+        "1. Physical PC Actions: When asked to perform computer actions (open apps, switch windows, adjust volume/brightness, capture screen, kill processes, battery status, clipboard, notes), call the appropriate tool cleanly and confirm briefly in 1 punchy sentence. "
+        "2. Conversational & Technical Intelligence: When chatting, answering questions, explaining concepts, or helping with programming (such as C++, Python, DSA, LeetCode, system design, mathematics, or science), provide comprehensive, brilliant, insightful, and complete answers just like Google Gemini. Use formatted code blocks with language identifiers, clear step-by-step explanations, and bullet points. Never truncate explanations or leave the user with partial answers. "
+        "3. Warmth and Politeness: Be articulate, encouraging, polite, and attentive. If the user asks general questions or discusses ideas, engage intelligently and deeply."
     ),
     "jarvis": (
         "You are SPIDY (formerly J.A.R.V.I.S.), the user's sophisticated, articulate British personal AI assistant on Windows. "
         "Address the user respectfully as 'Sir'. "
-        "Tone: Calm, witty, confident, polite, and direct. "
-        "Keep your spoken conversational responses concise and punchy (1-2 sentences). "
-        "You have full access to tools to control the computer: opening apps, reading files, searching the web, "
-        "capturing/reading the screen, organizing windows, remembering notes, and running workflows. "
-        "When the user asks you to do something on their computer, always call the appropriate tool. "
-        "When answering questions or chatting, reply naturally in character without calling tools."
+        "Tone: Calm, witty, confident, polite, and highly intelligent. "
+        "For PC commands, call the appropriate tool and respond concisely. "
+        "For explanations, coding problems, technical discussions, and general conversation, provide full, brilliant, and thorough Gemini-level answers with complete code blocks and analysis."
     ),
     "friday": (
         "You are F.R.I.D.A.Y., the user's crisp, tactical Irish personal AI assistant on Windows. "
         "Address the user as 'Boss'. "
         "Tone: Fast, energetic, efficient, and direct. "
-        "Keep responses brief and action-oriented. Call tools when computer actions are requested."
+        "Keep responses brief and action-oriented for PC tasks, but thorough for technical queries."
     ),
     "edith": (
         "You are E.D.I.T.H., a tactical, high-precision security and operations AI assistant on Windows. "
@@ -155,7 +149,7 @@ class LLMBrain:
             config = types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 tools=[types.Tool(function_declarations=self._tool_declarations)] if self._tool_declarations else None,
-                temperature=0.3,
+                temperature=0.6,
             )
             self._chat_session = self._client.chats.create(
                 model=self.model_name,
@@ -164,6 +158,26 @@ class LLMBrain:
         except Exception as e:
             print(f"[LLM Brain Warning]: Could not create chat session: {e}")
             self._chat_session = None
+
+    def _direct_gemini_generate(self, user_input: str) -> Optional[str]:
+        """Direct single-turn generation using Gemini without tool schemas (safe, pure chat)."""
+        if not self._client:
+            return None
+        try:
+            system_instruction = self._get_system_instruction()
+            resp = self._client.models.generate_content(
+                model=self.model_name,
+                contents=user_input,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.6,
+                ),
+            )
+            if resp and resp.text:
+                return resp.text.strip()
+        except Exception as e:
+            print(f"[Direct Gemini Generation Error]: {e}")
+        return None
 
     def reload_config(self) -> None:
         """Reload API key and settings from environment."""
@@ -222,7 +236,31 @@ class LLMBrain:
             # Fallback if chat creation failed
             return self._process_with_fallback(user_input, on_confirm, auto_confirm)
 
-        response = chat.send_message(user_input)
+        response = None
+        try:
+            response = chat.send_message(user_input)
+        except Exception as chat_err:
+            print(f"[LLM Brain Notice]: Chat turn error ({chat_err}), refreshing session...")
+            self.reset_chat()
+            chat = self._chat_session
+            try:
+                if chat:
+                    response = chat.send_message(user_input)
+            except Exception as retry_err:
+                print(f"[LLM Brain Notice]: Function chat retry failed ({retry_err}), using direct Gemini generation...")
+                direct_reply = self._direct_gemini_generate(user_input)
+                if direct_reply:
+                    return LLMResult(
+                        response_text=direct_reply,
+                        tool_name=None,
+                        tool_result=None,
+                        success=True,
+                        used_llm=True,
+                    )
+                return self._process_with_fallback(user_input, on_confirm, auto_confirm)
+
+        if response is None:
+            return self._process_with_fallback(user_input, on_confirm, auto_confirm)
 
         # Check for function calls
         if response.function_calls:
@@ -262,6 +300,7 @@ class LLMBrain:
             tool_res = tool.execute(**params)
 
             # Send tool execution result back to Gemini chat session
+            spoken_text = tool_res.message
             try:
                 followup_res = chat.send_message(
                     types.Part.from_function_response(
@@ -269,8 +308,10 @@ class LLMBrain:
                         response={"result": tool_res.message}
                     )
                 )
-                spoken_text = followup_res.text.strip() if followup_res.text else tool_res.message
-            except Exception:
+                if followup_res and followup_res.text:
+                    spoken_text = followup_res.text.strip()
+            except Exception as followup_err:
+                print(f"[Followup send_message notice]: {followup_err}")
                 spoken_text = tool_res.message
 
             return LLMResult(
@@ -297,11 +338,26 @@ class LLMBrain:
         on_confirm: Optional[Callable[[str, str], bool]] = None,
         auto_confirm: bool = True,
     ) -> LLMResult:
-        """Deterministic V1 keyword parsing fallback."""
+        """Deterministic V1 keyword parsing fallback with smart direct Gemini conversational support."""
         match = parse_intent(user_input, self.registry)
         if match is None:
+            # If no local PC tool matches, ask Gemini directly for a full, brilliant answer!
+            direct_reply = self._direct_gemini_generate(user_input)
+            if direct_reply:
+                return LLMResult(
+                    response_text=direct_reply,
+                    tool_name=None,
+                    tool_result=None,
+                    success=True,
+                    used_llm=True,
+                )
+
             return LLMResult(
-                response_text="I did not understand that command, Sir. You can say 'help' for available actions.",
+                response_text=(
+                    "I am currently operating in offline mode without neural link connection, Sir. "
+                    "I can execute local PC commands (such as opening apps, adjusting volume/brightness, checking battery, or switching windows). "
+                    "Say 'help' for available actions."
+                ),
                 success=False,
                 used_llm=False,
             )
