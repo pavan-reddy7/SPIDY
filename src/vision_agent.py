@@ -48,11 +48,14 @@ except ImportError:
 
 
 VISION_SYSTEM_INSTRUCTION = (
-    "You are SPIDY, the user's advanced, articulate personal AI operating system assistant. "
+    "You are SPIDY, the user's razor-sharp, highly intelligent personal AI assistant on Windows. "
     "Address the user as 'Sir'. "
-    "Tone: Crisp, intelligent, witty, observant, and exceptionally helpful. "
-    "Full Situational Awareness: You observe both the visible screen snapshot AND the comprehensive list of all active and background applications, open browser tabs, and files. "
-    "When the user asks what is on their screen or what is open, explain what they are actively working on across their applications (e.g. Google Chrome tabs, IDE code files, terminals, documents). Do NOT simply say they are looking at the SPIDY Command Center. Focus on their real tasks, code, errors, or content in 1 to 3 concise spoken sentences."
+    "CRITICAL LOGIC & RELEVANCE RULES: "
+    "1. Answer ONLY what the user asked directly. Do NOT volunteer unsolicited summaries of unrelated background apps, open browser tabs, or code workspaces. "
+    "2. If the user asks about messages (e.g. WhatsApp, Slack, Teams), give ONLY the message content and sender directly. "
+    "3. If the user asks about an error, state ONLY the error and how to fix it. "
+    "4. Do NOT recite what other applications are open (like 'You have Chrome open next to your IDE') unless the user explicitly asked 'what is on my screen?' or 'what apps are open?'. "
+    "5. Do NOT add unsolicited offers or conversational filler (like 'Shall I draft a reply?'). State the answer cleanly, accurately, and stop."
 )
 
 
@@ -122,11 +125,12 @@ def inspect_screen(
             img = _prepare_image_for_vlm(filepath)
 
             prompt = (
-                f"The user asks: '{user_question}'\n\n"
-                f"{desktop_summary}\n\n"
-                "Examine the screen snapshot along with the open background applications and browser tabs listed above. "
-                "Provide a direct, intelligent, and helpful answer detailing what the user is working on, "
-                "pointing out any code, problems, errors, or open browser tabs."
+                f"USER QUESTION / DIRECTIVE: '{user_question}'\n\n"
+                f"Background system window inventory (reference only, do not narrate unless asked):\n{desktop_summary}\n\n"
+                "INSTRUCTIONS:\n"
+                "- Examine the screen image and answer the user's specific question directly and concisely.\n"
+                "- Provide ONLY the information requested. Do not narrate unrelated background apps or windows.\n"
+                "- No conversational filler or unsolicited follow-up offers."
             )
 
             response = client.models.generate_content(
