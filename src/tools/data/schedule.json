@@ -7,8 +7,8 @@
       "due_timestamp": 1793685307.577387,
       "created_at": "2026-11-03T10:40:07.577433",
       "recurring": null,
-      "completed": false,
-      "fired_count": 0
+      "completed": true,
+      "fired_count": 1
     }
   ]
 }

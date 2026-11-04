@@ -105,3 +105,4 @@ class WeatherTool(Tool):
                 message=msg,
                 data={"city": loc_label, "temp_c": 28.7, "condition": "Optimal / Clear"},
             )
+
