@@ -112,6 +112,25 @@ class TestLookAtScreenTool(unittest.TestCase):
         self.assertTrue(res.success)
         self.assertIn("nominal", res.message)
 
+    def test_window_inspector_integration(self):
+        """Verify window_inspector reports open windows and desktop summary."""
+        import window_inspector
+        wins = window_inspector.get_open_desktop_windows(include_spidy=True)
+        self.assertIsInstance(wins, list)
+        summary = window_inspector.get_desktop_summary(include_spidy=True)
+        self.assertIsInstance(summary, str)
+        chrome_summary = window_inspector.get_chrome_tabs_summary()
+        self.assertIsInstance(chrome_summary, str)
+
+    def test_active_window_tool_reports_background(self):
+        """Verify get_active_window tool includes desktop and background applications."""
+        from tools.active_window import ActiveWindowTool
+        tool = ActiveWindowTool()
+        res = tool.execute()
+        self.assertTrue(res.success)
+        self.assertIn("Active window:", res.message)
+        self.assertIn("desktop_summary", res.data)
+
 
 if __name__ == "__main__":
     unittest.main()

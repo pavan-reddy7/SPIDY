@@ -187,7 +187,23 @@ def get_visible_windows() -> list[WindowInfo]:
         return True
 
     callback = WNDENUMPROC(enum_callback)
-    user32.EnumWindows(callback, 0)
+    h_input = None
+    try:
+        h_input = user32.OpenInputDesktop(0, False, 0x01FF)
+    except Exception:
+        pass
+
+    try:
+        if h_input:
+            user32.EnumDesktopWindows(h_input, callback, 0)
+        else:
+            user32.EnumWindows(callback, 0)
+    finally:
+        if h_input:
+            try:
+                user32.CloseDesktop(h_input)
+            except Exception:
+                pass
 
     return windows
 

@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 import screen_capture
 from ocr_engine import extract_text
+import window_inspector
 
 # Load .env if present
 _env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env")
@@ -47,11 +48,11 @@ except ImportError:
 
 
 VISION_SYSTEM_INSTRUCTION = (
-    "You are J.A.R.V.I.S., Tony Stark's personal AI assistant, inspecting the user's computer screen. "
+    "You are SPIDY, the user's advanced, articulate personal AI operating system assistant. "
     "Address the user as 'Sir'. "
-    "Tone: Crisp, intelligent, witty, and observant. "
-    "Focus on what is directly relevant to the user's question (e.g. error messages, active application, "
-    "code syntax, or layout). Provide direct, actionable answers in 1 to 3 concise spoken sentences."
+    "Tone: Crisp, intelligent, witty, observant, and exceptionally helpful. "
+    "Full Situational Awareness: You observe both the visible screen snapshot AND the comprehensive list of all active and background applications, open browser tabs, and files. "
+    "When the user asks what is on their screen or what is open, explain what they are actively working on across their applications (e.g. Google Chrome tabs, IDE code files, terminals, documents). Do NOT simply say they are looking at the SPIDY Command Center. Focus on their real tasks, code, errors, or content in 1 to 3 concise spoken sentences."
 )
 
 
@@ -80,15 +81,39 @@ def inspect_screen(
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model_name = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
-    # Step 1: Capture screenshot
+    # Step 0: Gather background applications and open windows
+    desktop_summary = window_inspector.get_desktop_summary(include_spidy=False)
+
+    # Step 1: Capture screenshot (revealing real desktop if SPIDY HUD is covering)
     window_title = "Desktop"
+    spidy_hwnd = None
     try:
-        if target.lower() in ("window", "active", "active_window"):
+        import ctypes
+        user32 = ctypes.windll.user32
+        fg = user32.GetForegroundWindow()
+        buf = ctypes.create_unicode_buffer(260)
+        user32.GetWindowTextW(fg, buf, 260)
+        fg_title = buf.value
+
+        if "SPIDY" in fg_title and "Command Center" in fg_title:
+            spidy_hwnd = fg
+            user32.ShowWindow(spidy_hwnd, 0)  # SW_HIDE
+            import time
+            time.sleep(0.08)
+
+        if target.lower() in ("window", "active", "active_window") and not spidy_hwnd:
             filepath, window_title = screen_capture.capture_active_window()
         else:
             filepath = screen_capture.capture_full_screen()
     except Exception as e:
         return f"Unable to capture screen at this time, Sir. {e}"
+    finally:
+        if spidy_hwnd:
+            try:
+                user32.ShowWindow(spidy_hwnd, 5)  # SW_SHOW
+                user32.SetForegroundWindow(spidy_hwnd)
+            except Exception:
+                pass
 
     # Step 2: Multimodal Gemini Analysis
     if GEMINI_VISION_AVAILABLE and api_key:
@@ -97,9 +122,11 @@ def inspect_screen(
             img = _prepare_image_for_vlm(filepath)
 
             prompt = (
-                f"The user asks: '{user_question}'\n"
-                f"Active window title: '{window_title}'\n"
-                "Examine this screen snapshot and give a clear, direct, and helpful answer."
+                f"The user asks: '{user_question}'\n\n"
+                f"{desktop_summary}\n\n"
+                "Examine the screen snapshot along with the open background applications and browser tabs listed above. "
+                "Provide a direct, intelligent, and helpful answer detailing what the user is working on, "
+                "pointing out any code, problems, errors, or open browser tabs."
             )
 
             response = client.models.generate_content(
@@ -115,13 +142,16 @@ def inspect_screen(
         except Exception as e:
             print(f"[Vision Notice]: Cloud vision unavailable ({e}), using local OCR fallback.")
 
-    # Step 3: Offline Fallback (Local OCR text extraction)
+    # Step 3: Offline Fallback (Desktop Windows + Local OCR)
     try:
         ocr_text = extract_text(filepath)
-        if not ocr_text or not ocr_text.strip():
-            return f"I can see your {window_title} window, Sir, but no visible text was detected."
-        # Truncate for concise spoken response
-        preview = " ".join(ocr_text.split()[:45])
-        return f"Sir, on your {window_title} screen I can see: {preview}..."
+        ocr_preview = ""
+        if ocr_text and ocr_text.strip():
+            ocr_preview = " ".join(ocr_text.split()[:40])
+
+        ans = f"Sir, here is what is currently running on your desktop:\n{desktop_summary}"
+        if ocr_preview:
+            ans += f"\n\nVisible on screen: {ocr_preview}..."
+        return ans
     except Exception as e:
-        return f"Screenshot saved to {pathlib.Path(filepath).name}, Sir, but text analysis failed: {e}"
+        return f"Sir, here is what is running on your desktop:\n{desktop_summary}"

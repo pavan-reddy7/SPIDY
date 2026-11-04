@@ -180,20 +180,35 @@ def _grab_desktop(bbox: tuple[int, int, int, int] | None = None) -> Image.Image:
     Capture the screen/region. Tries Win32 GDI BitBlt first (most reliable),
     falling back to Pillow's ImageGrab.grab.
     """
+    h_input = None
     try:
-        return _grab_gdi(bbox)
+        h_input = user32.OpenInputDesktop(0, False, 0x01FF)
+        if h_input:
+            user32.SetThreadDesktop(h_input)
     except Exception:
         pass
 
     try:
-        from PIL import ImageGrab
-        if bbox:
-            return ImageGrab.grab(bbox=bbox)
-        return ImageGrab.grab(all_screens=False)
-    except Exception as e:
-        raise RuntimeError(
-            "Screen capture unavailable (desktop may be locked, display off, or running headlessly)."
-        ) from e
+        try:
+            return _grab_gdi(bbox)
+        except Exception:
+            pass
+
+        try:
+            from PIL import ImageGrab
+            if bbox:
+                return ImageGrab.grab(bbox=bbox)
+            return ImageGrab.grab(all_screens=False)
+        except Exception as e:
+            raise RuntimeError(
+                "Screen capture unavailable (desktop may be locked, display off, or running headlessly)."
+            ) from e
+    finally:
+        if h_input:
+            try:
+                user32.CloseDesktop(h_input)
+            except Exception:
+                pass
 
 
 def capture_full_screen() -> str:

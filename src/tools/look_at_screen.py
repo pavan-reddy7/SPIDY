@@ -55,6 +55,12 @@ class LookAtScreenTool(Tool):
             "analyze my screen",
             "look at this",
             "look at window",
+            "what is in the background",
+            "what background apps are open",
+            "what is open in chrome",
+            "what tabs are open",
+            "what am i working on",
+            "check background apps",
         ]
 
     def execute(self, **params) -> ToolResult:
