@@ -79,8 +79,14 @@ class BrowserSession:
                 "  playwright install chromium"
             )
 
-        if self._page is not None and not self._page.is_closed():
-            return self._page
+        try:
+            if self._page is not None and not self._page.is_closed() and self._browser is not None and self._browser.is_connected():
+                return self._page
+        except Exception:
+            pass
+
+        # Clean up stale/zombie session handles safely before re-launching
+        self.close()
 
         # Start Playwright runtime
         self._pw = sync_playwright().start()

@@ -64,6 +64,26 @@ ALIAS_MAP: dict[str, str] = {
     # WhatsApp
     "whatsapp": "whatsapp",
     "whats app": "whatsapp",
+    # Task Manager
+    "task manager": "task_manager",
+    "taskmanager": "task_manager",
+    "taskmgr": "task_manager",
+    # Paint & Snipping
+    "paint": "paint",
+    "mspaint": "paint",
+    "snipping tool": "snipping_tool",
+    "snippingtool": "snipping_tool",
+    # Web Applications
+    "youtube": "youtube",
+    "you tube": "youtube",
+    "google": "google",
+    "github": "github",
+    "gmail": "gmail",
+    "netflix": "netflix",
+    "reddit": "reddit",
+    "chatgpt": "chatgpt",
+    "twitter": "twitter",
+    "x": "twitter",
 }
 
 # ------------------------------------------------------------------ #
@@ -114,7 +134,23 @@ def _build_candidates() -> dict[str, list[str]]:
             os.path.join(app,  r"WhatsApp\WhatsApp.exe"),
             os.path.join(lad,  r"Microsoft\WindowsApps\WhatsApp.exe"),
         ],
+        "task_manager": ["taskmgr.exe"],
+        "paint": ["mspaint.exe"],
+        "snipping_tool": ["snippingtool.exe"],
     }
+
+
+# Web applications opened in browser
+WEB_APPS: dict[str, tuple[str, str]] = {
+    "youtube": ("YouTube", "https://www.youtube.com"),
+    "google": ("Google", "https://www.google.com"),
+    "github": ("GitHub", "https://www.github.com"),
+    "gmail": ("Gmail", "https://mail.google.com"),
+    "netflix": ("Netflix", "https://www.netflix.com"),
+    "reddit": ("Reddit", "https://www.reddit.com"),
+    "chatgpt": ("ChatGPT", "https://chatgpt.com"),
+    "twitter": ("Twitter / X", "https://x.com"),
+}
 
 
 # Display names for canonical keys
@@ -130,6 +166,17 @@ DISPLAY_NAMES: dict[str, str] = {
     "discord": "Discord",
     "steam": "Steam",
     "whatsapp": "WhatsApp",
+    "task_manager": "Task Manager",
+    "paint": "Paint",
+    "snipping_tool": "Snipping Tool",
+    "youtube": "YouTube",
+    "google": "Google",
+    "github": "GitHub",
+    "gmail": "Gmail",
+    "netflix": "Netflix",
+    "reddit": "Reddit",
+    "chatgpt": "ChatGPT",
+    "twitter": "Twitter / X",
 }
 
 
@@ -208,6 +255,20 @@ class OpenApplicationTool(Tool):
             )
 
         display = DISPLAY_NAMES.get(canonical, canonical.title())
+
+        # If it's a web application, open instantly in user's browser
+        if canonical in WEB_APPS:
+            disp_name, web_url = WEB_APPS[canonical]
+            try:
+                import webbrowser
+                webbrowser.open(web_url)
+                return ToolResult(
+                    success=True,
+                    message=f"{disp_name} is now open in your browser.",
+                    data={"app": disp_name, "url": web_url}
+                )
+            except Exception as e:
+                return ToolResult(success=False, message=f"Error launching {disp_name}: {e}")
 
         # Resolve path from known safe locations
         exe_path = _resolve_path(canonical)

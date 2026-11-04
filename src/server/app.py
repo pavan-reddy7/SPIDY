@@ -13,6 +13,7 @@ FastAPI application providing local REST and WebSocket endpoints for the SPIDY d
 """
 
 import asyncio
+import concurrent.futures
 import ctypes
 import json
 import os
@@ -158,6 +159,7 @@ registry.discover(tools_dir)
 engine = voice_engine.get_voice_engine()
 brain = LLMBrain(registry, personality=engine.personality)
 manager = ConnectionManager()
+BRAIN_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="SPIDYBrainWorker")
 
 # Global Event Loop Reference for cross-thread broadcasting
 MAIN_EVENT_LOOP: Optional[asyncio.AbstractEventLoop] = None
@@ -806,7 +808,7 @@ def create_app() -> FastAPI:
         # Process with Brain with auto_confirm=True (User commanded zero permission friction!)
         loop = asyncio.get_running_loop()
         res = await loop.run_in_executor(
-            None,
+            BRAIN_EXECUTOR,
             lambda: brain.process(
                 user_text,
                 on_confirm=_interactive_ui_confirm,

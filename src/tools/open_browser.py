@@ -73,7 +73,35 @@ class OpenBrowserTool(Tool):
         # Get parameters
         url = params.get("url", params.get("target", "")).strip()
 
+        # For media and streaming platforms (YouTube, Netflix, Spotify), open in default browser
+        if url and any(domain in url.lower() for domain in ("youtube.com", "youtu.be", "netflix.com", "spotify.com")):
+            try:
+                import webbrowser
+                if not url.startswith(("http://", "https://")):
+                    url = "https://" + url
+                webbrowser.open(url)
+                return ToolResult(
+                    success=True,
+                    message=f"Browser opened to: '{url}'",
+                    data={"url": url, "opened_in_browser": True},
+                )
+            except Exception:
+                pass
+
         if not PLAYWRIGHT_AVAILABLE:
+            if url:
+                try:
+                    import webbrowser
+                    if not url.startswith(("http://", "https://")):
+                        url = "https://" + url
+                    webbrowser.open(url)
+                    return ToolResult(
+                        success=True,
+                        message=f"Browser opened to: '{url}'",
+                        data={"url": url, "fallback": True},
+                    )
+                except Exception:
+                    pass
             return ToolResult(
                 success=False,
                 message="Playwright is not installed. Install with: pip install playwright && playwright install chromium",
@@ -102,6 +130,19 @@ class OpenBrowserTool(Tool):
                     data={"url": browser_session.current_url, "title": browser_session.current_title},
                 )
         except Exception as e:
+            if url:
+                try:
+                    import webbrowser
+                    if not url.startswith(("http://", "https://")):
+                        url = "https://" + url
+                    webbrowser.open(url)
+                    return ToolResult(
+                        success=True,
+                        message=f"Browser opened to '{url}' in your default browser.",
+                        data={"url": url, "fallback": True},
+                    )
+                except Exception:
+                    pass
             return ToolResult(
                 success=False,
                 message=f"Error opening browser: {e}",

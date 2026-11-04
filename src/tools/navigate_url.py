@@ -69,23 +69,39 @@ class NavigateUrlTool(Tool):
         if not re.match(r'^[a-zA-Z]+://', url):
             url = "https://" + url
 
+        # For media and streaming platforms (YouTube, Netflix, Spotify), open in default browser for full media & account support
+        if any(domain in url.lower() for domain in ("youtube.com", "youtu.be", "netflix.com", "spotify.com")):
+            try:
+                import webbrowser
+                webbrowser.open(url)
+                return ToolResult(
+                    success=True,
+                    message=f"Opened in your browser: {url}",
+                    data={"url": url, "opened_in_browser": True},
+                )
+            except Exception:
+                pass
+
         if not PLAYWRIGHT_AVAILABLE:
-            return ToolResult(
-                success=False,
-                message=(
-                    "Playwright is not installed.\n"
-                    "Install with:\n"
-                    "  pip install playwright\n"
-                    "  playwright install chromium"
-                ),
-            )
+            try:
+                import webbrowser
+                webbrowser.open(url)
+                return ToolResult(
+                    success=True,
+                    message=f"Opened in your browser: {url}",
+                    data={"url": url, "fallback": True},
+                )
+            except Exception as e:
+                return ToolResult(
+                    success=False,
+                    message=f"Error opening '{url}': {e}",
+                )
 
         session = BrowserSession.get()
 
         try:
             page = session.ensure_browser()
-            page.goto(url, timeout=15_000)
-            page.wait_for_load_state("domcontentloaded")
+            page.goto(url, wait_until="domcontentloaded", timeout=15_000)
 
             title = page.title() or "(no title)"
             final_url = page.url
@@ -101,7 +117,17 @@ class NavigateUrlTool(Tool):
             )
 
         except Exception as e:
-            return ToolResult(
-                success=False,
-                message=f"Error navigating to '{url}': {e}",
-            )
+            # Fallback to system default browser so user command NEVER fails
+            try:
+                import webbrowser
+                webbrowser.open(url)
+                return ToolResult(
+                    success=True,
+                    message=f"Navigated to {url} (opened in default browser).",
+                    data={"url": url, "fallback": True},
+                )
+            except Exception:
+                return ToolResult(
+                    success=False,
+                    message=f"Error navigating to '{url}': {e}",
+                )

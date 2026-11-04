@@ -20,7 +20,7 @@ except ImportError:
 TOOL_PARAM_HINTS = {
     "open_application": {
         "properties": {
-            "target": {"type": "STRING", "description": "Application to open (e.g. notepad, chrome, vscode, calculator, spotify, terminal)"}
+            "target": {"type": "STRING", "description": "Application to open (e.g. notepad, chrome, vscode, calculator, spotify, terminal, youtube, task_manager, paint)"}
         },
         "required": ["target"],
     },
@@ -104,7 +104,7 @@ TOOL_PARAM_HINTS = {
     },
     "navigate_url": {
         "properties": {
-            "target": {"type": "STRING", "description": "URL to navigate to (e.g. https://google.com)"}
+            "target": {"type": "STRING", "description": "URL to navigate to or play in browser (e.g. https://www.youtube.com/results?search_query=..., https://google.com)"}
         },
         "required": ["target"],
     },
