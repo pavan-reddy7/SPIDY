@@ -260,7 +260,10 @@ class TestTaskRunner:
         ]
         report = self._run(steps, mini_registry)
         assert report.status == RunStatus.FAILED
-        assert any(s.status == StepStatus.FAILED for s in report.steps)
+        assert len(report.steps) == 2
+        assert report.steps_failed == 1
+        assert report.steps_done == 1
+        assert report.steps[1].status == StepStatus.FAILED
 
     def test_verify_step_with_context_value(self, mini_registry):
         # Put a value in context then verify against it
@@ -332,6 +335,11 @@ class TestTaskRunner:
         report = runner.run(plan, mini_registry)
         t.join(timeout=5)
         assert report.status == RunStatus.CANCELLED
+        assert len(report.steps) == 1
+        assert report.steps[0].status == StepStatus.SKIPPED
+        assert report.steps[0].output == "Wait cancelled"
+        assert report.steps_failed == 0
+        assert report.steps_skipped == 1
 
     # --- Pause / Resume ---
 

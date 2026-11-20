@@ -298,8 +298,8 @@ class TaskRunner:
                 return self._exec_action(step, registry, report, t0)
 
         except TaskCancelledError:
-            step.status = StepStatus.FAILED
-            step.output = "Cancelled"
+            step.status = StepStatus.SKIPPED
+            step.output = step.output or "Cancelled"
             report.steps.append(_make_step_report(step, time.monotonic() - t0))
             raise
 
@@ -329,7 +329,6 @@ class TaskRunner:
             if self._cancel_event.is_set():
                 step.status = StepStatus.SKIPPED
                 step.output = "Wait cancelled"
-                report.steps.append(_make_step_report(step, time.monotonic() - t0))
                 raise TaskCancelledError()
             time.sleep(min(0.1, deadline - time.monotonic()))
         step.status = StepStatus.DONE
@@ -363,15 +362,12 @@ class TaskRunner:
             step.status = StepStatus.DONE
             step.output = message or f"Verified: {condition}"
             self._progress(f"    ✓ {step.output}")
-        else:
-            step.status = StepStatus.FAILED
-            step.output = message or f"Verification failed: {condition}"
-            self._progress(f"    ✗ Verification failed: {condition}")
             report.steps.append(_make_step_report(step, time.monotonic() - t0))
-            raise TaskVerificationError(f"Verification failed: {condition!r}")
-
-        report.steps.append(_make_step_report(step, time.monotonic() - t0))
-        return None
+            return None
+        else:
+            err_msg = message or f"Verification failed: {condition}"
+            self._progress(f"    ✗ {err_msg}")
+            raise TaskVerificationError(err_msg)
 
     def _exec_branch(self, step: TaskStep, report: RunReport, t0: float) -> int | None:
         condition = step.condition or "True"
